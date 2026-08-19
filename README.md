@@ -70,7 +70,7 @@ source .venv/bin/activate
 pip install -e /path/to/fbf-core          # or: pip install fbf-core
 pip install -e ".[dev]"
 
-pytest                     # run all 295 tests
+pytest                     # run all 312 tests
 mypy --strict src          # type check
 ruff check src tests       # lint
 ```

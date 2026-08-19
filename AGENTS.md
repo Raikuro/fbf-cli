@@ -14,7 +14,7 @@ and presentation layer for the FIRE Backtesting Framework.
 | Root namespace | `fbf.cli` |
 | Runtime dependencies | `fbf-core>=0.1.0,<0.2.0`, `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
-| Test suite | 295 tests (unit / integration / e2e / benchmarks / contract) |
+| Test suite | 312 tests (unit / integration / e2e / benchmarks / contract) |
 | Console entry points | `fbf`, `sim-retire` |
 
 ---
