@@ -8,16 +8,16 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
+from fbf.core.domain.model.money import Currency, Money
+from fbf.core.execution.result import ResearchExecutionResult
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
+from fbf.core.study.plan import ResearchPlan
 
-from cli.commands import COMMANDS
-from cli.commands.run_command import RunCommand, _resolve_workers_arg
-from cli.error_handling import ExitCode
-from cli.main import main
-from engine.domain import AssetClass, Dataset, MarketSnapshot
-from engine.domain.model.money import Currency, Money
-from infrastructure.persistence.codecs import DefaultDatasetResolver
-from research.domain.plan import ResearchPlan
-from research.orchestration.result import ResearchExecutionResult
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.run_command import RunCommand, _resolve_workers_arg
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -416,14 +416,14 @@ def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> Research
     """Build a ResearchExecutionResult that satisfies the completion summary."""
     from datetime import date
 
-    from engine.application.simulation import (
+    from fbf.core.execution.pipeline.simulation import (
         ExperimentDefinition as EngineExperimentDefinition,
         ExperimentRun,
         SimulationResult,
         SimulationStatistics,
         SimulationTimeline,
     )
-    from engine.application.simulation_context import SimulationContext
+    from fbf.core.execution.pipeline.simulation_context import SimulationContext
 
     units = plan.units
     results = tuple(
@@ -477,7 +477,7 @@ class TestExecutionModeSelection:
     def _capture(
         self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object], parallel: bool
     ) -> None:
-        import infrastructure.execution.parallel_executor as pe
+        import fbf.core.execution.strategies.parallel_executor as pe
 
         if parallel:
 
@@ -513,7 +513,7 @@ class TestExecutionModeSelection:
         patching the executor module's attribute does not intercept the slice
         dispatch.  Patch the module-local name instead.
         """
-        import infrastructure.execution.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference_chaining as rchain
 
         def fake_slice_parallel(
             plan: ResearchPlan,
@@ -537,7 +537,7 @@ class TestExecutionModeSelection:
         the chained Reference executor: Reference Chained is the sole reference
         strategy, so non-chainable plans run through the same dispatch (each
         unit evaluated through the canonical engine inside the executor)."""
-        from infrastructure.execution.reference_chaining import (
+        from fbf.core.execution.strategies.reference_chaining import (
             ChainedReferenceSimulationExecutor,
         )
 
@@ -556,7 +556,7 @@ class TestExecutionModeSelection:
     ) -> None:
         """A multi-horizon grid without any flag routes through the chained
         Reference executor by default (it benefits from horizon chaining)."""
-        from infrastructure.execution.reference_chaining import (
+        from fbf.core.execution.strategies.reference_chaining import (
             ChainedReferenceSimulationExecutor,
         )
 
@@ -574,7 +574,7 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """--reference-chained selects ChainedReferenceSimulationExecutor."""
-        from infrastructure.execution.reference_chaining import (
+        from fbf.core.execution.strategies.reference_chaining import (
             ChainedReferenceSimulationExecutor,
         )
 
@@ -592,7 +592,7 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """--fast-path still selects the fast-path executor, independently."""
-        from cli.fast_path import ChainedFastPathSimulationExecutor
+        from fbf.core.execution.strategies.fast_path import ChainedFastPathSimulationExecutor
 
         capture: dict[str, object] = {}
         self._capture(monkeypatch, capture, parallel=False)
@@ -624,7 +624,7 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """With --workers N, slice dispatch passes the chained executor + N."""
-        from infrastructure.execution.reference_chaining import (
+        from fbf.core.execution.strategies.reference_chaining import (
             ChainedReferenceSimulationExecutor,
         )
 
@@ -653,7 +653,7 @@ class TestExecutionModeSelection:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """The completion summary reports reference-chained chaining counts."""
-        import infrastructure.execution.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference_chaining as rchain
 
         monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
@@ -701,10 +701,10 @@ class TestPersistenceControls:
         """F6: the completion summary reports fast-path vs reference coverage."""
         import unittest.mock
 
-        import infrastructure.execution.parallel_executor as pe
+        import fbf.core.execution.strategies.parallel_executor as pe
 
         repo_cls = unittest.mock.Mock()
-        monkeypatch.setattr("cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
@@ -737,11 +737,11 @@ class TestPersistenceControls:
         """F7: --fast-path --validate runs the pre-flight and reports coverage."""
         import unittest.mock
 
-        import cli.fast_path as fp
-        import infrastructure.execution.parallel_executor as pe
+        import fbf.core.execution.strategies.fast_path as fp
+        import fbf.core.execution.strategies.parallel_executor as pe
 
         repo_cls = unittest.mock.Mock()
-        monkeypatch.setattr("cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
         monkeypatch.setattr(fp, "sequential_execute", _make_fake_executor_result)
         monkeypatch.setattr(
@@ -775,10 +775,10 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import infrastructure.execution.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference_chaining as rchain
 
         repo_cls = unittest.mock.Mock()
-        monkeypatch.setattr("cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
@@ -797,7 +797,7 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import infrastructure.execution.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference_chaining as rchain
 
         repo_cls = unittest.mock.Mock()
         repo = unittest.mock.Mock()
@@ -805,7 +805,7 @@ class TestPersistenceControls:
         repo.save_plan.return_value = "plan-1"
         repo.save_execution_result.return_value = "res-1"
         repo_cls.return_value = repo
-        monkeypatch.setattr("cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
@@ -827,15 +827,15 @@ class TestPersistenceControls:
         ``Persistence failed`` warning, and still exits SUCCESS."""
         import unittest.mock
 
-        import infrastructure.execution.reference_chaining as rchain
-        from infrastructure.persistence.errors import DuplicateStudyError
+        import fbf.core.execution.strategies.reference_chaining as rchain
+        from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError
 
         repo = unittest.mock.Mock()
         repo.save_experiment.side_effect = DuplicateStudyError(
             "Experiment already exists with name 'X' and revision '1.0'"
         )
         repo_cls = unittest.mock.Mock(return_value=repo)
-        monkeypatch.setattr("cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
@@ -850,7 +850,7 @@ class TestPersistenceControls:
     def test_progress_display_silent_on_non_tty(self) -> None:
         import io
 
-        from cli.progress import ProgressDisplay
+        from fbf.cli.progress import ProgressDisplay
 
         stream = io.StringIO()
         display = ProgressDisplay(total=10, stream=stream)

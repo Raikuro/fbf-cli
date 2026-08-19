@@ -22,19 +22,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from cli.error_handling import ExitCode
-from cli.main import main
-from engine.domain.model.asset import AssetClass
-from engine.domain.model.dataset import Dataset
-from engine.domain.model.market_snapshot import MarketSnapshot
-from infrastructure.persistence import create_persistence_context
-from infrastructure.persistence.codecs import DefaultDatasetResolver
-from infrastructure.persistence.sqlite_repository import (
+from fbf.core.domain.model.asset import AssetClass
+from fbf.core.domain.model.dataset import Dataset
+from fbf.core.domain.model.market_snapshot import MarketSnapshot
+from fbf.core.persistence.studies.sqlite import create_persistence_context
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
+from fbf.core.persistence.studies.sqlite.sqlite_repository import (
     ExperimentIdentity,
     PersistenceReconstructionContext,
     SQLiteRepository,
 )
+
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 from .helpers import (
     create_study_yaml,
@@ -130,7 +130,7 @@ def persist_paths(e2e_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "optimize_command",
         "compare_command",
     ]:
-        monkeypatch.setattr(f"cli.commands.{mod}._DEFAULT_DB_PATH", str(e2e_db))
+        monkeypatch.setattr(f"fbf.cli.commands.{mod}._DEFAULT_DB_PATH", str(e2e_db))
 
 
 @dataclass
@@ -193,7 +193,7 @@ class TestCompleteStudyLifecycle:
     def test_run_execute_success(
         self, tmp_path: Path, cli_setup: None, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        import infrastructure.execution.parallel_executor as _pe
+        import fbf.core.execution.strategies.parallel_executor as _pe
 
         study = _e2e_study_yaml(tmp_path / "execute.yaml")
 
@@ -341,7 +341,7 @@ class TestPersistenceRoundTrip:
         e2e_repo: SQLiteRepository,
         e2e_context: PersistenceReconstructionContext,
     ) -> None:
-        from infrastructure.persistence.errors import DuplicateStudyError
+        from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError
 
         identity = ExperimentIdentity(name="Unique E2E", revision="v1")
         e2e_repo.save_experiment(identity, make_experiment(name="Unique E2E"), e2e_context)
@@ -434,7 +434,7 @@ class TestExportWorkflowIntegration:
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         dummy_path = "/tmp/__e2e_export_test__/studies.db"
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", dummy_path)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", dummy_path)
         rc = main(["export", "NonexistentStudy"])
         assert rc != ExitCode.SUCCESS
 
@@ -560,7 +560,7 @@ class TestErrorPathValidation:
     def test_validate_with_unresolvable_dataset(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        from infrastructure.persistence.errors import StudyNotFoundError
+        from fbf.core.persistence.studies.sqlite.errors import StudyNotFoundError
 
         def _fail(self: Any, identifier: str) -> Dataset:
             raise StudyNotFoundError(f"Dataset not found: '{identifier}'")
@@ -617,7 +617,7 @@ class TestWorkflowFailureHandling:
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.list_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
             "/tmp/__e2e_missing_db__/studies.db",
         )
         rc = main(["list"])
@@ -629,7 +629,7 @@ class TestWorkflowFailureHandling:
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.export_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.export_command._DEFAULT_DB_PATH",
             "/tmp/__e2e_missing_db__/studies.db",
         )
         rc = main(["export", "SomeStudy"])
@@ -665,7 +665,7 @@ class TestRegressionCoverage:
         assert ExitCode.DATABASE_ERROR.value == 4
 
     def test_command_registry_unchanged(self) -> None:
-        from cli.commands import COMMANDS
+        from fbf.cli.commands import COMMANDS
 
         assert set(COMMANDS.keys()) == {
             "validate",

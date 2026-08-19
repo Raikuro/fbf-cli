@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cli.error_handling import ExitCode
-from cli.main import main
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -176,7 +176,7 @@ class TestCliConfigPerformance:
         self, cfg_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.config_command._DEFAULT_CONFIG_PATH", cfg_path
+            "fbf.cli.commands.config_command._DEFAULT_CONFIG_PATH", cfg_path
         )
         gc.collect()
         t0 = time.perf_counter()
@@ -189,7 +189,7 @@ class TestCliConfigPerformance:
         self, cfg_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.config_command._DEFAULT_CONFIG_PATH", cfg_path
+            "fbf.cli.commands.config_command._DEFAULT_CONFIG_PATH", cfg_path
         )
         gc.collect()
         t0 = time.perf_counter()
@@ -213,7 +213,7 @@ class TestCliListPerformance:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.list_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
             "/tmp/__perf_nonexistent__/studies.db",
         )
         gc.collect()

@@ -8,40 +8,40 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from cli.commands import COMMANDS
-from cli.commands.compare_command import (
-    CompareCommand,
-    _canonical_param_key,
-    _config_matches,
-    _extract_evaluation_results,
-    _parse_strategy_filter,
-)
-from cli.error_handling import ExitCode
-from cli.main import main
-from cli.policies import ConstantAllocationPolicy, ConstantWithdrawalPolicy
-from engine.application.simulation import (
+from fbf.core.domain.model.asset import AssetClass
+from fbf.core.domain.model.dataset import Dataset
+from fbf.core.domain.model.market_snapshot import MarketSnapshot
+from fbf.core.domain.model.money import Currency, Money
+from fbf.core.domain.model.portfolio import Portfolio
+from fbf.core.domain.optimizer.types import EvaluationResult
+from fbf.core.domain.policies import ConstantAllocationPolicy, ConstantWithdrawalPolicy
+from fbf.core.execution.pipeline.simulation import (
     ExperimentDefinition as EngineExperimentDefinition,
     ExperimentRun as EngineExperimentRun,
     SimulationResult,
     SimulationStatistics,
     SimulationTimeline,
 )
-from engine.application.simulation_context import SimulationContext
-from engine.domain.model.asset import AssetClass
-from engine.domain.model.dataset import Dataset
-from engine.domain.model.market_snapshot import MarketSnapshot
-from engine.domain.model.money import Currency, Money
-from engine.domain.model.portfolio import Portfolio
-from engine.domain.optimizer.types import EvaluationResult
-from infrastructure.persistence.codecs import DefaultDatasetResolver
-from research.domain.cohort.specification import CohortSpecification
-from research.domain.experiment.definition import (
+from fbf.core.execution.pipeline.simulation_context import SimulationContext
+from fbf.core.execution.result import ResearchExecutionResult
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
+from fbf.core.study.internal.cohort.specification import CohortSpecification
+from fbf.core.study.internal.experiment.definition import (
     ExperimentDefinition as ResearchExperimentDefinition,
 )
-from research.domain.parameter.configuration import ParameterConfiguration
-from research.domain.plan import PlannedSimulationUnit, ResearchPlan
-from research.orchestration.result import ResearchExecutionResult
+from fbf.core.study.internal.parameter.configuration import ParameterConfiguration
+from fbf.core.study.plan import PlannedSimulationUnit, ResearchPlan
+
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.compare_command import (
+    CompareCommand,
+    _canonical_param_key,
+    _config_matches,
+    _extract_evaluation_results,
+    _parse_strategy_filter,
+)
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -284,7 +284,7 @@ def mock_sequential_execute(monkeypatch: pytest.MonkeyPatch) -> None:
         outcomes = _generate_outcomes(plan)
         return _make_execution_result(plan, outcomes)
 
-    import infrastructure.execution.parallel_executor as pe
+    import fbf.core.execution.strategies.parallel_executor as pe
     monkeypatch.setattr(pe, "sequential_execute", _mock_sequential_execute)
 
 
@@ -298,7 +298,7 @@ def mock_parallel_execute(monkeypatch: pytest.MonkeyPatch) -> None:
         outcomes = _generate_outcomes(plan)
         return _make_execution_result(plan, outcomes)
 
-    import infrastructure.execution.parallel_executor as pe
+    import fbf.core.execution.strategies.parallel_executor as pe
     monkeypatch.setattr(pe, "parallel_execute", _mock_parallel_execute)
 
 
@@ -680,8 +680,9 @@ withdrawal_policy:
             outcomes = [(True, Decimal("1200000"), 0.283)] * len(plan.units)
             return _make_execution_result(plan, outcomes)
 
-        import cli.commands.compare_command as cc_mod
-        import infrastructure.execution.parallel_executor as pe
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        import fbf.cli.commands.compare_command as cc_mod
 
         strategy_data: dict[str, list[tuple[bool, Decimal, float]]] = {
             "equity_allocation=0.75;horizon_years=30;withdrawal_rate=0.04": [
@@ -839,7 +840,7 @@ withdrawal_policy:
         ) -> ResearchExecutionResult:
             raise RuntimeError("Execution failed")
 
-        import infrastructure.execution.parallel_executor as pe
+        import fbf.core.execution.strategies.parallel_executor as pe
 
         monkeypatch.setattr(pe, "sequential_execute", _mock_exec_fail)
 
@@ -903,7 +904,7 @@ class TestCompareCommandPersistence:
     ) -> None:
         db_path = str(tmp_path / "test_compare.db")
         monkeypatch.setattr(
-            "cli.commands.compare_command._DEFAULT_DB_PATH", db_path
+            "fbf.cli.commands.compare_command._DEFAULT_DB_PATH", db_path
         )
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -922,7 +923,7 @@ class TestCompareCommandPersistence:
     ) -> None:
         db_path = str(tmp_path / "nonexistent_dir" / "studies.db")
         monkeypatch.setattr(
-            "cli.commands.compare_command._DEFAULT_DB_PATH", db_path
+            "fbf.cli.commands.compare_command._DEFAULT_DB_PATH", db_path
         )
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)

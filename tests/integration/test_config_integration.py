@@ -18,10 +18,10 @@ from typing import Any
 
 import pytest
 import yaml
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 
-from cli.error_handling import ExitCode
-from cli.main import main
-from infrastructure.persistence.codecs import DefaultDatasetResolver
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 from .helpers import make_dataset
 
@@ -479,7 +479,7 @@ class TestConfigCliInteraction:
         cfg = tmp_path / "cfg.yaml"
         cfg.write_text("key: value\n", encoding="utf-8")
         monkeypatch.setattr(
-            "cli.commands.list_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
             str(tmp_path / "studies.db"),
         )
         rc = main(["--config", str(cfg), "list"])
@@ -495,7 +495,7 @@ class TestConfigCliInteraction:
         cfg = tmp_path / "cfg.yaml"
         cfg.write_text("key: value\n", encoding="utf-8")
         monkeypatch.setattr(
-            "cli.commands.export_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.export_command._DEFAULT_DB_PATH",
             str(tmp_path / "studies.db"),
         )
         rc = main(["--config", str(cfg), "export", "NonexistentID"])

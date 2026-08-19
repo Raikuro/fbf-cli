@@ -6,12 +6,12 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from fbf.core.persistence.studies.sqlite.schema import ALL_DDL
 
-from cli.commands import COMMANDS
-from cli.commands.list_command import ListCommand
-from cli.error_handling import ExitCode
-from cli.main import main
-from infrastructure.persistence.schema import ALL_DDL
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.list_command import ListCommand
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 
 def _create_db(db_path: str) -> None:
@@ -147,7 +147,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -163,7 +163,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--format", "json"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -176,7 +176,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--format", "csv"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -189,7 +189,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--status", "completed"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -204,7 +204,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--status", "failed"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -218,7 +218,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
         rc = main(["list", "--status", "pending"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -232,7 +232,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--sort", "name"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -250,7 +250,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", empty_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", empty_db)
         rc = main(["list"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -262,7 +262,7 @@ class TestListCommand:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.list_command._DEFAULT_DB_PATH", "/nonexistent_dir_xyz/studies.db"
+            "fbf.cli.commands.list_command._DEFAULT_DB_PATH", "/nonexistent_dir_xyz/studies.db"
         )
         rc = main(["list"])
         assert rc == ExitCode.ERROR
@@ -292,7 +292,7 @@ class TestListCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--status", "pending"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -306,7 +306,7 @@ class TestListCommandEdgeCases:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
         rc = main(["list", "--status", "pending", "--format", "json"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -319,7 +319,7 @@ class TestListCommandEdgeCases:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--format", "table"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -332,7 +332,7 @@ class TestListCommandEdgeCases:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
         rc = main(["list", "--sort", "status"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out

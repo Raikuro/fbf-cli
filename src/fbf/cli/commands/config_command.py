@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-from cli.commands.base import BaseCommand, ExecutionContext
-from cli.error_handling import ExitCode
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_CONFIG_PATH = Path("~/.sim-retire/config.yaml").expanduser()
 

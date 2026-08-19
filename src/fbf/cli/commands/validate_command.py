@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fbf.core.domain.model.money import Currency, Money
+from fbf.core.persistence.studies.sqlite.errors import RepositoryError
+from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml
 
-from cli.builders import StudyConfiguration, build_study_plan, load_yaml
-from cli.commands.base import BaseCommand, ExecutionContext
-from cli.error_handling import ExitCode
-from engine.domain.model.money import Currency, Money
-from infrastructure.persistence.errors import RepositoryError
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_INITIAL_WEALTH = Money(Decimal("1000000"), Currency.EUR)
 _UNIT_WARNING_THRESHOLD = 10000
@@ -99,7 +99,7 @@ class ValidateCommand(BaseCommand):
             print()
             print("Suggestion: Check file path and ensure it exists.")
             return ExitCode.VALIDATION_ERROR
-        except yaml.YAMLError as exc:
+        except (yaml.YAMLError, ValueError) as exc:
             print("ERROR: Invalid YAML in study file")
             print(f"File: {study_path}")
             if hasattr(exc, "problem_mark") and exc.problem_mark is not None:

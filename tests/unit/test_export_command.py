@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fbf.core.persistence.studies.sqlite.schema import ALL_DDL
 
-from cli.commands import COMMANDS
-from cli.commands.export_command import ExportCommand
-from cli.error_handling import ExitCode
-from cli.main import main
-from infrastructure.persistence.schema import ALL_DDL
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.export_command import ExportCommand
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 
 def _create_db(db_path: str) -> None:
@@ -265,7 +265,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "export_out"
         rc = main(["export", "study-export-001", "--output", str(out_dir)])
         assert rc == ExitCode.SUCCESS
@@ -291,7 +291,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "json_full"
         rc = main(["export", "study-export-001", "--format", "json", "--output", str(out_dir)])
         assert rc == ExitCode.SUCCESS
@@ -317,7 +317,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "json_summary"
         rc = main(
             [
@@ -351,7 +351,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         output_file = tmp_path / "custom_output.csv"
         rc = main(["export", "study-export-001", "--output", str(output_file)])
         assert rc == ExitCode.SUCCESS
@@ -365,7 +365,7 @@ class TestExportCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", empty_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", empty_db)
         rc = main(["export", "nonexistent-study"])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
@@ -378,7 +378,7 @@ class TestExportCommand:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", experiment_only_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", experiment_only_db)
         rc = main(["export", "study-no-results"])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
@@ -390,7 +390,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         monkeypatch.setattr(
-            "cli.commands.export_command._DEFAULT_DB_PATH",
+            "fbf.cli.commands.export_command._DEFAULT_DB_PATH",
             "/nonexistent_dir_xyz/studies.db",
         )
         rc = main(["export", "study-abc123"])
@@ -420,7 +420,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "csv_validate"
         rc = main(["export", "study-export-001", "--format", "csv", "--output", str(out_dir)])
         assert rc == ExitCode.SUCCESS
@@ -440,7 +440,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "json_validate"
         rc = main(["export", "study-export-001", "--format", "json", "--output", str(out_dir)])
         assert rc == ExitCode.SUCCESS
@@ -473,7 +473,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "csv_params"
         rc = main(["export", "study-export-001", "--format", "csv", "--output", str(out_dir)])
         assert rc == ExitCode.SUCCESS
@@ -494,7 +494,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "json_rows"
         rc = main(
             [
@@ -526,7 +526,7 @@ class TestExportCommand:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "new_dir" / "nested"
         assert not out_dir.exists()
         rc = main(["export", "study-export-001", "--output", str(out_dir)])
@@ -542,7 +542,7 @@ class TestExportEdgeCases:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", empty_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", empty_db)
         rc = main(["export", "any-study"])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
@@ -555,7 +555,7 @@ class TestExportEdgeCases:
         capsys: pytest.CaptureFixture[str],
         tmp_path: Path,
     ) -> None:
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", export_db)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", export_db)
         out_dir = tmp_path / "aggregated"
         rc = main(
             [
@@ -614,7 +614,7 @@ class TestExportEdgeCases:
         conn.commit()
         conn.close()
 
-        monkeypatch.setattr("cli.commands.export_command._DEFAULT_DB_PATH", db_path)
+        monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", db_path)
         rc = main(["export", "study-empty"])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out

@@ -6,9 +6,9 @@ import argparse
 import sys
 from importlib.metadata import version
 
-from cli.commands import COMMANDS
-from cli.commands.base import ExecutionContext
-from cli.error_handling import ExitCode
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.base import ExecutionContext
+from fbf.cli.error_handling import ExitCode
 
 
 def _get_version() -> str:
@@ -90,6 +90,6 @@ def main(argv: list[str] | None = None) -> int:
         print(file=sys.stderr)
         return ExitCode.INTERRUPTED
     except Exception as exc:
-        from cli.error_handling import handle_exception
+        from fbf.cli.error_handling import handle_exception
 
         return handle_exception(exc)

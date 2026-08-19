@@ -7,17 +7,17 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-
-from cli.commands import COMMANDS
-from cli.commands.optimize_command import OptimizeCommand
-from cli.error_handling import ExitCode
-from cli.main import main
-from engine.domain import AssetClass, Dataset, MarketSnapshot
-from infrastructure.persistence.codecs import DefaultDatasetResolver
-from research.optimization.swr_optimizer import (
+from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
+from fbf.core.optimization.swr_optimizer import (
     OptimizerOutcome,
     SWROptimizer,
 )
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
+
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.optimize_command import OptimizeCommand
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -555,7 +555,7 @@ class TestOptimizeCommandPersistence:
             )
 
         monkeypatch.setattr(SWROptimizer, "optimize", mock_optimize_with_persistence)
-        monkeypatch.setattr("cli.commands.optimize_command._DEFAULT_DB_PATH", db_path)
+        monkeypatch.setattr("fbf.cli.commands.optimize_command._DEFAULT_DB_PATH", db_path)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["optimize", str(study_file)])

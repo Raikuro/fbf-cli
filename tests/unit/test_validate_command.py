@@ -8,13 +8,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
+from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 
-from cli.commands import COMMANDS
-from cli.commands.validate_command import ValidateCommand
-from cli.error_handling import ExitCode
-from cli.main import main
-from engine.domain import AssetClass, Dataset, MarketSnapshot
-from infrastructure.persistence.codecs import DefaultDatasetResolver
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.validate_command import ValidateCommand
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -192,7 +192,7 @@ class TestValidateCommand:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
 
         def mock_resolve_fail(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-            from infrastructure.persistence.errors import StudyNotFoundError
+            from fbf.core.persistence.studies.sqlite.errors import StudyNotFoundError
             raise StudyNotFoundError(f"Dataset not found: '{identifier}'")
 
         monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve_fail)

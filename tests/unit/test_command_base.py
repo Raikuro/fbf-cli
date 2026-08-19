@@ -6,7 +6,7 @@ import argparse
 
 import pytest
 
-from cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
 
 
 class TestBaseCommand:

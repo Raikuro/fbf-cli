@@ -7,10 +7,10 @@ from collections.abc import Iterator
 
 import pytest
 
-from cli.commands import COMMANDS
-from cli.commands.base import BaseCommand, ExecutionContext
-from cli.error_handling import ExitCode
-from cli.main import main
+from fbf.cli.commands import COMMANDS
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
 
 # ---------------------------------------------------------------------------
 # Test command fixtures

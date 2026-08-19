@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import yaml
 
-from cli.commands.config_command import ConfigCommand, Configuration
-from cli.error_handling import ExitCode
+from fbf.cli.commands.config_command import ConfigCommand, Configuration
+from fbf.cli.error_handling import ExitCode
 
 
 def test_config_load_yaml() -> None:
@@ -20,7 +20,7 @@ def test_config_load_yaml() -> None:
         temp_path = Path(f.name)
 
     try:
-        from cli.commands.config_command import _load_config_yaml
+        from fbf.cli.commands.config_command import _load_config_yaml
         loaded = _load_config_yaml(temp_path)
 
         assert loaded["database"]["path"] == "test.db"
@@ -173,7 +173,7 @@ logging:
 
 def test_config_parse_key() -> None:
     """Test key parsing from dot notation."""
-    from cli.commands.config_command import _parse_key
+    from fbf.cli.commands.config_command import _parse_key
 
     category, key = _parse_key("output.directory")
     assert category == "output"
@@ -186,7 +186,7 @@ def test_config_parse_key() -> None:
 
 def test_config_resolve_nested_dict() -> None:
     """Test nested dictionary resolution."""
-    from cli.commands.config_command import _resolve_nested_dict
+    from fbf.cli.commands.config_command import _resolve_nested_dict
 
     data = {
         "output": {
@@ -206,7 +206,7 @@ def test_config_resolve_nested_dict() -> None:
 
 def test_config_set_nested_dict() -> None:
     """Test nested dictionary setting with dot notation."""
-    from cli.commands.config_command import _set_nested_dict
+    from fbf.cli.commands.config_command import _set_nested_dict
 
     data: dict[str, Any] = {}
     _set_nested_dict(data, "output.directory", "./results")
@@ -219,7 +219,7 @@ def test_config_set_nested_dict() -> None:
 
 def test_config_value_yaml_parsing() -> None:
     """Test that config values can be parsed as YAML."""
-    from cli.commands.config_command import _load_config_yaml
+    from fbf.cli.commands.config_command import _load_config_yaml
 
     yaml_content = """
 database:

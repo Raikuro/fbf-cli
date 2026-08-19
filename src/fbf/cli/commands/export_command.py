@@ -13,10 +13,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from cli.commands.base import BaseCommand, ExecutionContext
-from cli.error_handling import ExitCode
-from infrastructure.persistence.errors import PersistenceError
-from infrastructure.persistence.sqlite_repository import SQLiteRepository
+from fbf.core.persistence.studies.sqlite.errors import PersistenceError
+from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository
+
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_DB_PATH = "~/.sim-retire/studies.db"
 _DEFAULT_OUTPUT_DIR = "./results/"

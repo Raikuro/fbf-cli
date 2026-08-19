@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from cli.error_handling import ExitCode, format_error, handle_exception
+from fbf.cli.error_handling import ExitCode, format_error, handle_exception
 
 
 class TestExitCode:

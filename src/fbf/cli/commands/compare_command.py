@@ -19,26 +19,26 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
-from cli.builders import StudyConfiguration, build_study_plan, load_yaml
-from cli.commands.base import BaseCommand, ExecutionContext
-from cli.error_handling import ExitCode
-from engine.domain.model.money import Currency, Money
-from engine.domain.optimizer.strategy_comparator import StrategyComparator
-from engine.domain.optimizer.types import (
+from fbf.core.domain.model.money import Currency, Money
+from fbf.core.domain.optimizer.strategy_comparator import StrategyComparator
+from fbf.core.domain.optimizer.types import (
     EvaluationResult,
     GroupingDimension,
     RankingRule,
     StrategyComparisonReport,
 )
-from infrastructure.persistence.context import create_persistence_context
-from infrastructure.persistence.errors import DuplicateStudyError, RepositoryError
-from infrastructure.persistence.sqlite_repository import (
+from fbf.core.execution.result import ResearchExecutionResult
+from fbf.core.persistence.studies.sqlite.context import create_persistence_context
+from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError, RepositoryError
+from fbf.core.persistence.studies.sqlite.sqlite_repository import (
     ExperimentIdentity,
     SQLiteRepository,
 )
-from research.domain.plan import ResearchPlan
-from research.orchestration.result import ResearchExecutionResult
+from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml
+from fbf.core.study.plan import ResearchPlan
+
+from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_DB_PATH = "~/.sim-retire/studies.db"
 
@@ -293,11 +293,11 @@ class CompareCommand(BaseCommand):
         start_time = time.perf_counter()
         try:
             if workers == 1:
-                from infrastructure.execution.parallel_executor import sequential_execute
+                from fbf.core.execution.strategies.parallel_executor import sequential_execute
 
                 result = sequential_execute(plan)
             else:
-                from infrastructure.execution.parallel_executor import parallel_execute
+                from fbf.core.execution.strategies.parallel_executor import parallel_execute
 
                 result = parallel_execute(plan, max_workers=workers)
         except Exception as exc:
