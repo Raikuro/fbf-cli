@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fbf.core.domain.model.money import Currency, Money
-from fbf.core.persistence.studies.sqlite.errors import RepositoryError
-from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml
+from fbf.core.domain import Currency, Money
+from fbf.core.persistence import RepositoryError
+from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
 from fbf.cli.error_handling import ExitCode

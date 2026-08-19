@@ -10,10 +10,16 @@ def test_cli_only_imports_public_core_api() -> None:
     """Asserts that fbf-cli NEVER imports internal private Core modules."""
     src_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../src"))
 
-    forbidden_core_prefixes = (
-        "fbf.core.study.internal",
-        "fbf.core.execution.pipeline.steps",
-    )
+    allowed_core_modules = {
+        "fbf.core",
+        "fbf.core.domain",
+        "fbf.core.domain.model",
+        "fbf.core.domain.policies",
+        "fbf.core.study",
+        "fbf.core.execution",
+        "fbf.core.optimization",
+        "fbf.core.persistence",
+    }
 
     for root, _, files in os.walk(src_dir):
         for f in files:
@@ -25,21 +31,15 @@ def test_cli_only_imports_public_core_api() -> None:
                     if isinstance(node, ast.Import):
                         for alias in node.names:
                             if alias.name.startswith("fbf.core"):
-                                has_forbidden = any(
-                                    alias.name.startswith(bad) for bad in forbidden_core_prefixes
-                                )
-                                assert not has_forbidden, (
-                                    f"CLI imports internal detail in {p}:{node.lineno}:"
+                                assert alias.name in allowed_core_modules, (
+                                    f"CLI imports non-public Core detail in {p}:{node.lineno}:"
                                     f" {alias.name}"
                                 )
                     elif isinstance(node, ast.ImportFrom):
                         mod = node.module or ""
                         if mod.startswith("fbf.core"):
-                            has_forbidden = any(
-                                mod.startswith(bad) for bad in forbidden_core_prefixes
-                            )
-                            assert not has_forbidden, (
-                                f"CLI imports internal detail in {p}:{node.lineno}: {mod}"
+                            assert mod in allowed_core_modules, (
+                                f"CLI imports non-public Core detail in {p}:{node.lineno}: {mod}"
                             )
 
 

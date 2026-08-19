@@ -19,23 +19,23 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fbf.core.domain.model.money import Currency, Money
-from fbf.core.domain.optimizer.strategy_comparator import StrategyComparator
-from fbf.core.domain.optimizer.types import (
+from fbf.core.domain import Currency, Money
+from fbf.core.optimization import (
+    StrategyComparator,
     EvaluationResult,
     GroupingDimension,
     RankingRule,
     StrategyComparisonReport,
 )
-from fbf.core.execution.result import ResearchExecutionResult
-from fbf.core.persistence.studies.sqlite.context import create_persistence_context
-from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError, RepositoryError
-from fbf.core.persistence.studies.sqlite.sqlite_repository import (
+from fbf.core.execution import ResearchExecutionResult
+from fbf.core.persistence import (
+    create_persistence_context,
+    DuplicateStudyError,
+    RepositoryError,
     ExperimentIdentity,
     SQLiteRepository,
 )
-from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml
-from fbf.core.study.plan import ResearchPlan
+from fbf.core.study import ResearchPlan, StudyConfiguration, build_study_plan, load_yaml
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
 from fbf.cli.error_handling import ExitCode
@@ -293,11 +293,11 @@ class CompareCommand(BaseCommand):
         start_time = time.perf_counter()
         try:
             if workers == 1:
-                from fbf.core.execution.strategies.parallel_executor import sequential_execute
+                from fbf.core.execution import sequential_execute
 
                 result = sequential_execute(plan)
             else:
-                from fbf.core.execution.strategies.parallel_executor import parallel_execute
+                from fbf.core.execution import parallel_execute
 
                 result = parallel_execute(plan, max_workers=workers)
         except Exception as exc:

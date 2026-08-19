@@ -21,19 +21,20 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import yaml
-from fbf.core.domain.model.money import Currency, Money
-from fbf.core.optimization.swr_optimizer import (
+from fbf.core.domain import Currency, Money
+from fbf.core.optimization import (
     EvaluationOutcome,
     OptimizerOutcome,
     SWROptimizer,
 )
-from fbf.core.persistence.studies.sqlite.context import create_persistence_context
-from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError, RepositoryError
-from fbf.core.persistence.studies.sqlite.sqlite_repository import (
+from fbf.core.persistence import (
+    create_persistence_context,
+    DuplicateStudyError,
+    RepositoryError,
     ExperimentIdentity,
     SQLiteRepository,
 )
-from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml
+from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
 from fbf.cli.error_handling import ExitCode
@@ -88,11 +89,11 @@ class _SWREvaluator:
         plan = built.plan
 
         if self._workers == 1:
-            from fbf.core.execution.strategies.parallel_executor import sequential_execute
+            from fbf.core.execution import sequential_execute
 
             result = sequential_execute(plan)
         else:
-            from fbf.core.execution.strategies.parallel_executor import parallel_execute
+            from fbf.core.execution import parallel_execute
 
             result = parallel_execute(plan, max_workers=self._workers)
 
@@ -351,12 +352,12 @@ class OptimizeCommand(BaseCommand):
 
                 try:
                     if workers == 1:
-                        from fbf.core.execution.strategies.parallel_executor import (
+                        from fbf.core.execution import (
                             sequential_execute,
                         )
                         optimal_result = sequential_execute(optimal_plan)
                     else:
-                        from fbf.core.execution.strategies.parallel_executor import parallel_execute
+                        from fbf.core.execution import parallel_execute
                         optimal_result = parallel_execute(optimal_plan, max_workers=workers)
 
                     repo.save_execution_result(

@@ -13,8 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fbf.core.persistence.studies.sqlite.errors import PersistenceError
-from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository
+from fbf.core.persistence import PersistenceError, SQLiteRepository
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
 from fbf.cli.error_handling import ExitCode

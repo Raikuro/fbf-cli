@@ -8,7 +8,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from fbf.core.persistence.studies.sqlite.errors import PersistenceError
+from fbf.core.persistence import PersistenceError
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
 from fbf.cli.error_handling import ExitCode
@@ -170,7 +170,7 @@ class ListCommand(BaseCommand):
         try:
             # Ensure the database exists with the current schema (including any
             # migrations) before querying it with raw SQL.
-            from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository
+            from fbf.core.persistence import SQLiteRepository
 
             SQLiteRepository(db_path)
             studies = _fetch_studies(db_path, args.status, args.sort)

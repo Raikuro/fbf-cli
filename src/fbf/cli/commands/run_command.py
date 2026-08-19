@@ -10,14 +10,15 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fbf.core.domain.model.money import Currency, Money
-from fbf.core.persistence.studies.sqlite.context import create_persistence_context
-from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError, RepositoryError
-from fbf.core.persistence.studies.sqlite.sqlite_repository import (
+from fbf.core.domain import Currency, Money
+from fbf.core.persistence import (
+    create_persistence_context,
+    DuplicateStudyError,
+    RepositoryError,
     ExperimentIdentity,
     SQLiteRepository,
 )
-from fbf.core.study.builder import (
+from fbf.core.study import (
     StudyConfiguration,
     build_study_plan,
     load_yaml,
@@ -349,7 +350,7 @@ class RunCommand(BaseCommand):
             return ExitCode.VALIDATION_ERROR
 
         if args.validate:
-            from fbf.core.execution.strategies.fast_path import (
+            from fbf.core.execution import (
                 FastPathValidationError,
                 run_fast_path_validation,
             )
@@ -382,12 +383,12 @@ class RunCommand(BaseCommand):
         # through the canonical Decimal engine inside the executor, so there is
         # no separate reference path.
         if args.fast_path:
-            from fbf.core.execution.strategies.fast_path import ChainedFastPathSimulationExecutor
+            from fbf.core.execution import ChainedFastPathSimulationExecutor
 
             simulation_executor = ChainedFastPathSimulationExecutor(precision="float")
             try:
                 if workers == 1:
-                    from fbf.core.execution.strategies.parallel_executor import (
+                    from fbf.core.execution import (
                         sequential_execute,
                     )
 
@@ -398,7 +399,7 @@ class RunCommand(BaseCommand):
                         summary_only=args.summary_only,
                     )
                 else:
-                    from fbf.core.execution.strategies.parallel_executor import (
+                    from fbf.core.execution import (
                         parallel_execute,
                     )
 
@@ -415,7 +416,7 @@ class RunCommand(BaseCommand):
                 print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
                 return ExitCode.ERROR
         else:
-            from fbf.core.execution.strategies.reference_chaining import (
+            from fbf.core.execution import (
                 execute_reference_chained,
             )
 
@@ -470,7 +471,7 @@ class RunCommand(BaseCommand):
         print(f"Units Run:      {total_units:,}")
         print(f"Units Failed:   {failure_count:,}")
         if args.fast_path:
-            from fbf.core.execution.strategies.fast_path import (
+            from fbf.core.execution import (
                 expected_chaining_report,
                 fast_path_unit_counts,
                 reference_month_work,
@@ -491,8 +492,8 @@ class RunCommand(BaseCommand):
                 f"/ {reference_month_work(plan):,} months (reference)"
             )
         if not args.fast_path:
-            from fbf.core.execution.strategies.fast_path import reference_month_work
-            from fbf.core.execution.strategies.reference_chaining import (
+            from fbf.core.execution import reference_month_work
+            from fbf.core.execution import (
                 expected_reference_chaining_report,
             )
 
