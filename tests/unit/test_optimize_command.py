@@ -153,8 +153,9 @@ class TestOptimizeCommandValidation:
     def test_missing_file_exits_two(
         self,
         capsys: pytest.CaptureFixture[str],
+        tmp_path: Path,
     ) -> None:
-        rc = main(["optimize", "/tmp/nonexistent_study.yaml"])
+        rc = main(["optimize", str(tmp_path / "nonexistent_study.yaml")])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().err
         assert "ERROR" in out

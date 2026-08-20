@@ -14,7 +14,7 @@ and presentation layer for the FIRE Backtesting Framework.
 | Root namespace | `fbf.cli` |
 | Runtime dependencies | `fbf-core>=0.1.0,<0.2.0`, `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
-| Test suite | 312 tests (unit / integration / e2e / benchmarks / contract) |
+| Test suite | 318 tests (unit / integration / e2e / benchmarks / contract) |
 | Console entry points | `fbf`, `sim-retire` |
 
 ---
@@ -51,6 +51,43 @@ and presentation layer for the FIRE Backtesting Framework.
 | Persistence | `from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository` |
 | Execution strategies | `from fbf.core.execution.strategies.parallel_executor import parallel_execute` |
 | Study internals | **Forbidden** — use `fbf.core.study` facade exports instead |
+
+### Test-level Tier-3 access
+
+CLI **tests** may import a small set of Core Tier-3 modules (fixtures,
+persistence round-trips, strategy-equivalence contracts). That set is explicit
+and documented in `tests/contract/test_cli_boundaries.py`
+(`_ALLOWED_TEST_TIER3_MODULES`). **Never** extend that list without a
+justification, and **never** use any Tier-3 module in CLI production code.
+
+---
+
+## Quality Gate
+
+Run every command below from a clean checkout **before** committing to `fbf-cli`.
+This is the reproducible Phase 2 closure gate (2.10). A change that does not
+pass every step is not committed.
+
+```bash
+# 1. Lint — must report "All checks passed!"
+ruff check src tests
+
+# 2. Type check — must report "Success: no issues found in N source files"
+mypy --strict src
+
+# 3. Full test suite — must be 0 failed
+pytest -p no:cacheprovider
+
+# 4. Boundary contract — tier discipline + no machine/sibling paths
+pytest tests/contract/
+
+# 5. Clean-environment gate (CI / release only):
+#    validate against the *installed* fbf-core wheel (see Absolute Rule 7),
+#    not a local source checkout.
+```
+
+`ruff` runs with `--fix` for auto-applicable findings, but the final state must
+be clean under the plain `ruff check src tests` form above.
 
 ---
 

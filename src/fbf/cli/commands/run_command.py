@@ -12,11 +12,11 @@ from typing import Any
 import yaml
 from fbf.core.domain import Currency, Money
 from fbf.core.persistence import (
-    create_persistence_context,
     DuplicateStudyError,
-    RepositoryError,
     ExperimentIdentity,
+    RepositoryError,
     SQLiteRepository,
+    create_persistence_context,
 )
 from fbf.core.study import (
     StudyConfiguration,
@@ -492,9 +492,9 @@ class RunCommand(BaseCommand):
                 f"/ {reference_month_work(plan):,} months (reference)"
             )
         if not args.fast_path:
-            from fbf.core.execution import reference_month_work
             from fbf.core.execution import (
                 expected_reference_chaining_report,
+                reference_month_work,
             )
 
             chained_report = expected_reference_chaining_report(plan)

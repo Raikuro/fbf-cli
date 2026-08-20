@@ -42,7 +42,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--data-dir",
         type=str,
         default=None,
-        help="Path to dataset directory",
+        help=(
+            "Path to a Dataset Directory (a directory of <identifier>.json dataset "
+            "files, per the framework dataset contract). Installed-only deployments "
+            "must supply this explicitly; see fbf-core DATASETS.md."
+        ),
     )
     parser.add_argument(
         "--config",

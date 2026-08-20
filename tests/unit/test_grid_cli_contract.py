@@ -70,7 +70,9 @@ def _run(path: Path, *flags: str) -> int:
     return main(["run", *flags, "--workers", "1", "--no-persist", "--summary-only", str(path)])
 
 
-def test_fast_path_grid_prints_chaining_and_per_cell(grid_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_fast_path_grid_prints_chaining_and_per_cell(
+    grid_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert _run(grid_file, "--fast-path") == ExitCode.SUCCESS
     output = capsys.readouterr().out
     assert "Fast Path:" in output
@@ -79,7 +81,9 @@ def test_fast_path_grid_prints_chaining_and_per_cell(grid_file: Path, capsys: py
     assert "horizon_years=3" in output and "horizon_years=4" in output
 
 
-def test_default_grid_reports_reference_chaining(grid_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_default_grid_reports_reference_chaining(
+    grid_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
     assert "Reference Chained:" in output
@@ -97,7 +101,9 @@ def test_default_single_horizon_reports_reference_chaining(
     assert "Chained Groups:" in output
 
 
-def test_grid_cell_layout_keeps_ern_axes_first(grid_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_grid_cell_layout_keeps_ern_axes_first(
+    grid_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
     cells = [line for line in capsys.readouterr().out.splitlines() if line.startswith("cell: ")]
     assert len(cells) == 2
@@ -116,7 +122,9 @@ def test_explicit_reference_chained_grid_has_same_public_summary(
     assert "Per-Cell Results (grid):" in output
 
 
-def test_reference_chained_and_fast_path_are_rejected(grid_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_reference_chained_and_fast_path_are_rejected(
+    grid_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert _run(grid_file, "--reference-chained", "--fast-path") == ExitCode.VALIDATION_ERROR
     output = capsys.readouterr().out
     assert "--reference-chained" in output and "--fast-path" in output
@@ -126,7 +134,15 @@ def test_default_and_explicit_reference_chained_emit_identical_cells(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
-    default_cells = [line for line in capsys.readouterr().out.splitlines() if line.startswith("cell: ")]
+    default_cells = [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("cell: ")
+    ]
     assert _run(grid_file, "--reference-chained") == ExitCode.SUCCESS
-    explicit_cells = [line for line in capsys.readouterr().out.splitlines() if line.startswith("cell: ")]
+    explicit_cells = [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("cell: ")
+    ]
     assert explicit_cells == default_cells

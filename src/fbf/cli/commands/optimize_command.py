@@ -28,11 +28,11 @@ from fbf.core.optimization import (
     SWROptimizer,
 )
 from fbf.core.persistence import (
-    create_persistence_context,
     DuplicateStudyError,
-    RepositoryError,
     ExperimentIdentity,
+    RepositoryError,
     SQLiteRepository,
+    create_persistence_context,
 )
 from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml
 

@@ -20,20 +20,20 @@ from typing import Any
 
 import yaml
 from fbf.core.domain import Currency, Money
+from fbf.core.execution import ResearchExecutionResult
 from fbf.core.optimization import (
-    StrategyComparator,
     EvaluationResult,
     GroupingDimension,
     RankingRule,
+    StrategyComparator,
     StrategyComparisonReport,
 )
-from fbf.core.execution import ResearchExecutionResult
 from fbf.core.persistence import (
-    create_persistence_context,
     DuplicateStudyError,
-    RepositoryError,
     ExperimentIdentity,
+    RepositoryError,
     SQLiteRepository,
+    create_persistence_context,
 )
 from fbf.core.study import ResearchPlan, StudyConfiguration, build_study_plan, load_yaml
 

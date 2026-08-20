@@ -169,8 +169,9 @@ class TestRunCommand:
     def test_missing_file_exits_two(
         self,
         capsys: pytest.CaptureFixture[str],
+        tmp_path: Path,
     ) -> None:
-        rc = main(["run", "/tmp/nonexistent_study.yaml"])
+        rc = main(["run", str(tmp_path / "nonexistent_study.yaml")])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "ERROR" in out

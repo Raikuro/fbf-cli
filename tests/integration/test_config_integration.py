@@ -505,7 +505,7 @@ class TestConfigCliInteraction:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A non-existent ``--config`` path should not break the CLI."""
-        rc = main(["--config", "/tmp/__p4_3__/nonexistent.yaml", "config", "list"])
+        rc = main(["--config", str(tmp_path / "__p4_3__" / "nonexistent.yaml"), "config", "list"])
         assert rc == ExitCode.SUCCESS
 
     def test_config_flag_default_value_used(self, capsys: pytest.CaptureFixture[str]) -> None:

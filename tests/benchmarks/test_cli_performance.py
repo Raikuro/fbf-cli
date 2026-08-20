@@ -214,7 +214,7 @@ class TestCliListPerformance:
     ) -> None:
         monkeypatch.setattr(
             "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
-            "/tmp/__perf_nonexistent__/studies.db",
+            "__perf_nonexistent__/studies.db",
         )
         gc.collect()
         t0 = time.perf_counter()

@@ -431,9 +431,9 @@ class TestExportWorkflowIntegration:
         assert len(csv_files) >= 1
 
     def test_export_nonexistent_study_reports_error(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        dummy_path = "/tmp/__e2e_export_test__/studies.db"
+        dummy_path = str(tmp_path / "__e2e_export_test__" / "studies.db")
         monkeypatch.setattr("fbf.cli.commands.export_command._DEFAULT_DB_PATH", dummy_path)
         rc = main(["export", "NonexistentStudy"])
         assert rc != ExitCode.SUCCESS
@@ -521,8 +521,10 @@ class TestConfigLoading:
 class TestErrorPathValidation:
     """CLI error handling for invalid inputs."""
 
-    def test_missing_study_file(self, capsys: pytest.CaptureFixture[str]) -> None:
-        rc = main(["validate", "/tmp/nonexistent_e2e_study.yaml"])
+    def test_missing_study_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        rc = main(["validate", str(tmp_path / "nonexistent_study.yaml")])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "not found" in out.lower()
@@ -572,8 +574,10 @@ class TestErrorPathValidation:
         out = capsys.readouterr().out
         assert "invalid" in out.lower()
 
-    def test_run_with_missing_file(self, capsys: pytest.CaptureFixture[str]) -> None:
-        rc = main(["run", "/tmp/missing_e2e_study.yaml"])
+    def test_run_with_missing_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        rc = main(["run", str(tmp_path / "missing_study.yaml")])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "not found" in out.lower()
@@ -614,11 +618,11 @@ class TestWorkflowFailureHandling:
         assert "Invalid YAML" in out
 
     def test_list_with_missing_db_reports_error(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(
             "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
-            "/tmp/__e2e_missing_db__/studies.db",
+            str(tmp_path / "__e2e_missing_db__" / "studies.db"),
         )
         rc = main(["list"])
         assert rc == ExitCode.ERROR
@@ -626,11 +630,11 @@ class TestWorkflowFailureHandling:
         assert "ERROR" in out
 
     def test_export_with_missing_db_reports_error(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(
             "fbf.cli.commands.export_command._DEFAULT_DB_PATH",
-            "/tmp/__e2e_missing_db__/studies.db",
+            str(tmp_path / "__e2e_missing_db__" / "studies.db"),
         )
         rc = main(["export", "SomeStudy"])
         assert rc == ExitCode.DATABASE_ERROR or rc == ExitCode.ERROR

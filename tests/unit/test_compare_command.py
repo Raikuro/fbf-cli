@@ -466,8 +466,9 @@ class TestCompareCommandValidation:
     def test_missing_file_exits_two(
         self,
         capsys: pytest.CaptureFixture[str],
+        tmp_path: Path,
     ) -> None:
-        rc = main(["compare", "/tmp/nonexistent_study.yaml"])
+        rc = main(["compare", str(tmp_path / "nonexistent_study.yaml")])
         assert rc == ExitCode.VALIDATION_ERROR
         err = capsys.readouterr().err
         assert "ERROR" in err
