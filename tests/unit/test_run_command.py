@@ -413,6 +413,27 @@ withdrawal_policy:
         assert "ERROR" in out
 
 
+def _make_fake_simulation_result() -> SimulationResult:
+    """Build a SimulationResult that satisfies the validation comparison."""
+    from fbf.core.execution.pipeline.simulation import (
+        SimulationResult,
+        SimulationStatistics,
+        SimulationTimeline,
+    )
+
+    return SimulationResult(
+        timeline=SimulationTimeline(monthly_results=()),
+        statistics=SimulationStatistics(
+            final_wealth=Money(Decimal("1000000"), Currency.EUR),
+            max_drawdown=0.0,
+            success=True,
+            failure_month=None,
+            months_simulated=360,
+            execution_time_seconds=0.01,
+        ),
+    )
+
+
 def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> ResearchExecutionResult:
     """Build a ResearchExecutionResult that satisfies the completion summary."""
     from datetime import date
@@ -749,6 +770,11 @@ class TestPersistenceControls:
             fp,
             "select_validation_units",
             lambda plan, max_units=8: tuple(plan.units[:2]),
+        )
+        monkeypatch.setattr(
+            fp,
+            "evaluate_closed_form",
+            lambda ctx, precision: _make_fake_simulation_result(),
         )
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
