@@ -413,7 +413,7 @@ withdrawal_policy:
         assert "ERROR" in out
 
 
-def _make_fake_simulation_result() -> SimulationResult:
+def _make_fake_simulation_result() -> "SimulationResult":
     """Build a SimulationResult that satisfies the validation comparison."""
     from fbf.core.execution.pipeline.simulation import (
         SimulationResult,
