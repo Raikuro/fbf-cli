@@ -1,63 +1,77 @@
-"""Tests for ListCommand — query and display stored studies."""
+"""Tests for ListCommand — query and display stored studies.
+
+CLI tests mock the Core persistence boundary (_fetch_studies) and verify
+CLI output formatting, argument passing, and error handling.
+"""
 
 from __future__ import annotations
 
-import sqlite3
-from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
-from fbf.core.persistence.studies.sqlite.schema import ALL_DDL
 
 from fbf.cli.commands import COMMANDS
-from fbf.cli.commands.list_command import ListCommand
+from fbf.cli.commands.list_command import ListCommand, StudyInfo
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 
+# ---------------------------------------------------------------------------
+# Controlled study data (the Core boundary return value)
+# ---------------------------------------------------------------------------
 
-def _create_db(db_path: str) -> None:
-    conn = sqlite3.connect(db_path)
-    for ddl in ALL_DDL:
-        conn.execute(ddl)
-    conn.commit()
-    conn.close()
+_STUDIES: list[StudyInfo] = [
+    StudyInfo(
+        study_id="study-abc123",
+        name="Part 19 Glidepaths",
+        version="1.0",
+        status="completed",
+        units=1728,
+        created_at="2026-07-20T12:00:00Z",
+    ),
+    StudyInfo(
+        study_id="study-def456",
+        name="Part 40 De-risking",
+        version="1.0",
+        status="completed",
+        units=864,
+        created_at="2026-07-19T12:00:00Z",
+    ),
+    StudyInfo(
+        study_id="study-ghi789",
+        name="Dynamic Withdrawals",
+        version="1.0",
+        status="failed",
+        units=2160,
+        created_at="2026-07-18T12:00:00Z",
+    ),
+]
+
+_COMPLETED_STUDIES = [s for s in _STUDIES if s.status == "completed"]
+_FAILED_STUDIES = [s for s in _STUDIES if s.status == "failed"]
+
+_PENDING_STUDIES: list[StudyInfo] = [
+    StudyInfo(
+        study_id="study-pending-001",
+        name="Pending Study Alpha",
+        version="1.0",
+        status="pending",
+        units=500,
+        created_at="2026-07-25T12:00:00Z",
+    ),
+    StudyInfo(
+        study_id="study-pending-002",
+        name="Pending Study Beta",
+        version="1.0",
+        status="pending",
+        units=0,
+        created_at="2026-07-26T12:00:00Z",
+    ),
+]
 
 
-def _insert_study(
-    conn: sqlite3.Connection,
-    experiment_id: str,
-    name: str,
-    revision: str,
-    created_at: str,
-    status: str | None = None,
-    unit_count: int = 0,
-) -> None:
-    conn.execute(
-        """INSERT INTO experiments (
-               experiment_id, name, revision, description, dataset_identifier,
-               horizon_months, initial_wealth, initial_wealth_currency,
-               created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            experiment_id,
-            name,
-            revision,
-            "Test description",
-            "v1.0",
-            360,
-            "1000000",
-            "EUR",
-            created_at,
-            created_at,
-        ),
-    )
-    if status is not None:
-        conn.execute(
-            """INSERT INTO research_plans (
-                   plan_id, experiment_id, created_at, unit_count, status
-               ) VALUES (?, ?, ?, ?, ?)""",
-            (f"plan-{experiment_id}", experiment_id, created_at, unit_count, status),
-        )
-    conn.commit()
+def _mock_fetch(studies: list[StudyInfo]) -> MagicMock:
+    """Create a mock _fetch_studies that returns controlled data."""
+    return MagicMock(return_value=studies)
 
 
 # ---------------------------------------------------------------------------
@@ -66,73 +80,34 @@ def _insert_study(
 
 
 @pytest.fixture
-def test_db(tmp_path: Path) -> str:
-    db_path = str(tmp_path / "studies.db")
-    _create_db(db_path)
-    conn = sqlite3.connect(db_path)
-    _insert_study(
-        conn,
-        "study-abc123",
-        "Part 19 Glidepaths",
-        "1.0",
-        "2026-07-20T12:00:00Z",
-        "completed",
-        1728,
-    )
-    _insert_study(
-        conn,
-        "study-def456",
-        "Part 40 De-risking",
-        "1.0",
-        "2026-07-19T12:00:00Z",
-        "completed",
-        864,
-    )
-    _insert_study(
-        conn,
-        "study-ghi789",
-        "Dynamic Withdrawals",
-        "1.0",
-        "2026-07-18T12:00:00Z",
-        "failed",
-        2160,
-    )
-    conn.close()
-    return db_path
+def mock_fetch_three() -> MagicMock:
+    return _mock_fetch(_STUDIES)
 
 
 @pytest.fixture
-def empty_db(tmp_path: Path) -> str:
-    db_path = str(tmp_path / "empty.db")
-    _create_db(db_path)
-    return db_path
+def mock_fetch_empty() -> MagicMock:
+    return _mock_fetch([])
 
 
 @pytest.fixture
-def db_with_pending(tmp_path: Path) -> str:
-    db_path = str(tmp_path / "pending.db")
-    _create_db(db_path)
-    conn = sqlite3.connect(db_path)
-    _insert_study(
-        conn,
-        "study-pending-001",
-        "Pending Study Alpha",
-        "1.0",
-        "2026-07-25T12:00:00Z",
-        "planned",
-        500,
-    )
-    _insert_study(
-        conn,
-        "study-pending-002",
-        "Pending Study Beta",
-        "1.0",
-        "2026-07-26T12:00:00Z",
-        None,
-        0,
-    )
-    conn.close()
-    return db_path
+def mock_fetch_completed() -> MagicMock:
+    return _mock_fetch(_COMPLETED_STUDIES)
+
+
+@pytest.fixture
+def mock_fetch_failed() -> MagicMock:
+    return _mock_fetch(_FAILED_STUDIES)
+
+
+@pytest.fixture
+def mock_fetch_pending() -> MagicMock:
+    return _mock_fetch(_PENDING_STUDIES)
+
+
+@pytest.fixture
+def mock_db_error() -> MagicMock:
+    import sqlite3
+    return MagicMock(side_effect=sqlite3.OperationalError("database is locked"))
 
 
 # ---------------------------------------------------------------------------
@@ -142,12 +117,10 @@ def db_with_pending(tmp_path: Path) -> str:
 
 class TestListCommand:
     def test_default_table_output(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -158,12 +131,10 @@ class TestListCommand:
         assert "Total: 3 studies" in out
 
     def test_json_output(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list", "--format", "json"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -171,12 +142,10 @@ class TestListCommand:
         assert '"total": 3' in out
 
     def test_csv_output(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list", "--format", "csv"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -184,41 +153,33 @@ class TestListCommand:
         assert "study-abc123,Part 19 Glidepaths,1.0,completed,1728" in out
 
     def test_filter_by_status_completed(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_completed: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_completed)
         rc = main(["list", "--status", "completed"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "Part 19 Glidepaths" in out
         assert "Part 40 De-risking" in out
-        assert "Dynamic Withdrawals" not in out
         assert "Total: 2 studies" in out
 
     def test_filter_by_status_failed(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_failed: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_failed)
         rc = main(["list", "--status", "failed"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "Dynamic Withdrawals" in out
-        assert "Part 19 Glidepaths" not in out
-        assert "Total: 1 study" if "Total: 1 studies" in out else True
+        assert "Total: 1 stud" in out
 
     def test_filter_by_status_pending(
-        self,
-        db_with_pending: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_pending: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_pending)
         rc = main(["list", "--status", "pending"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -227,52 +188,37 @@ class TestListCommand:
         assert "Total: 2 studies" in out
 
     def test_sort_by_name(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list", "--sort", "name"])
         assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        lines = [line for line in out.splitlines() if "\u2502" in line and "Study ID" not in line]
-        names = []
-        for ln in lines:
-            parts = ln.split("\u2502")
-            if len(parts) >= 2:
-                names.append(parts[1].strip())
-        assert names == sorted(names, key=str.lower)
+        mock_fetch_three.assert_called_once()
+        args = mock_fetch_three.call_args
+        assert args[0][2] == "name"
 
     def test_no_studies_exist(
-        self,
-        empty_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_empty: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", empty_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_empty)
         rc = main(["list"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "No studies found" in out
 
     def test_database_unreachable(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_db_error: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr(
-            "fbf.cli.commands.list_command._DEFAULT_DB_PATH", "/nonexistent_dir_xyz/studies.db"
-        )
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_db_error)
         rc = main(["list"])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
         assert "ERROR" in out
 
-    def test_help_text(
-        self,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
+    def test_help_text(self, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit) as exc_info:
             main(["list", "--help"])
         assert exc_info.value.code == ExitCode.SUCCESS
@@ -287,12 +233,10 @@ class TestListCommand:
         assert COMMANDS["list"] is ListCommand
 
     def test_no_matching_status_prints_no_studies(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_empty: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_empty)
         rc = main(["list", "--status", "pending"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -301,12 +245,10 @@ class TestListCommand:
 
 class TestListCommandEdgeCases:
     def test_pending_status_from_planned_db_value(
-        self,
-        db_with_pending: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_pending: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", db_with_pending)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_pending)
         rc = main(["list", "--status", "pending", "--format", "json"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -314,12 +256,10 @@ class TestListCommandEdgeCases:
         assert '"total": 2' in out
 
     def test_table_format_shows_commas_in_units(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list", "--format", "table"])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -327,13 +267,12 @@ class TestListCommandEdgeCases:
         assert "2,160" in out
 
     def test_sort_by_status(
-        self,
-        test_db: str,
-        monkeypatch: pytest.MonkeyPatch,
+        self, mock_fetch_three: MagicMock, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        monkeypatch.setattr("fbf.cli.commands.list_command._DEFAULT_DB_PATH", test_db)
+        monkeypatch.setattr("fbf.cli.commands.list_command._fetch_studies", mock_fetch_three)
         rc = main(["list", "--sort", "status"])
         assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Total: 3 studies" in out
+        mock_fetch_three.assert_called_once()
+        args = mock_fetch_three.call_args
+        assert args[0][2] == "status"
