@@ -10,6 +10,7 @@ examples/
 │   └── market_monthly.json    # Synthetic monthly market dataset (1990-2024)
 ├── studies/
 │   ├── basic_minimal.yaml      # Example 1: minimal single-strategy study
+│   ├── ern_grid.yaml           # ERN grid study (Early Retirement Now parameters)
 │   ├── sweep_equity_allocation.yaml  # Example 2: allocation value sweep
 │   └── multi_policy.yaml       # Example 3: multi-policy comparison
 └── scripts/
@@ -94,9 +95,3 @@ python examples/scripts/generate_dataset.py
   (default `~/.sim-retire/studies.db`). Use `sim-retire list` to see stored
   studies.
 
-## More documentation
-
-- [INSTALLATION_AND_QUICKSTART.md](../docs/development/INSTALLATION_AND_QUICKSTART.md)
-- [CLI_USAGE.md](../docs/development/CLI_USAGE.md)
-- [CONFIG_REFERENCE.md](../docs/development/CONFIG_REFERENCE.md)
-- [CONFIG_PRECEDENCE.md](../docs/development/CONFIG_PRECEDENCE.md)

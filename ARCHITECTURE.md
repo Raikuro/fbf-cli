@@ -13,14 +13,8 @@ The FBF system is split into two standalone Git repositories that are
 
 ```
 /workspace/
-├── fbf-core/          — simulation engine and research library (this repo)
-└── fbf-cli/           — command-line interface and presentation frontend
-```
-
-A third repository is preserved as a read-only historical reference:
-
-```
-└── simulador_jubilacion/   — legacy monorepo (archived; do not modify)
+├── fbf-core/          — simulation engine and research library
+└── fbf-cli/           — command-line interface and presentation frontend (this repo)
 ```
 
 There is **no umbrella `fbf/.git`** and no monorepo layer.
@@ -38,17 +32,20 @@ There is **no umbrella `fbf/.git`** and no monorepo layer.
 * **Policy interfaces** — abstract protocols for withdrawal and allocation
   decisions; concrete built-in implementations (`FixedRealWithdrawalPolicy`,
   etc.).
-* **Canonical 9-step monthly simulation pipeline** — the ordered sequence of
+* **Canonical nine-step monthly simulation pipeline** — the ordered sequence of
   steps executed per calendar month:
-  1. Build Decision Context
-  2. Withdrawal Decision
-  3. Withdrawal Execution
-  4. Allocation Decision
-  5. Portfolio Rebalance
-  6. Market Evolution
-  7. Monthly Result Builder
-  8. Simulation State Update
-  9. (Internal close-out / statistics accumulation)
+  1. Initialize Allocation (seeds initial allocation for month 0)
+  2. Build Decision Context
+  3. Withdrawal Decision
+  4. Withdrawal Execution
+  5. Allocation Decision
+  6. Portfolio Rebalance
+  7. Market Evolution
+  8. Monthly Result Builder
+  9. Simulation State Update
+
+  Statistics accumulation is a post-pipeline concern handled by
+  `SimulationStatisticsBuilder` after the simulation loop completes.
 * **Closed-form fast path** — analytical recurrence for constant-policy studies,
   validated to be bit-exact against the reference pipeline.
 * **Parallel / reference-chaining execution strategies** — deterministic
@@ -78,8 +75,9 @@ There is **no umbrella `fbf/.git`** and no monorepo layer.
 * **Entry points** — `fbf` and `sim-retire` console scripts.
 * **Command dispatch** — `run`, `validate`, `compare`, `optimize`, `list`,
   `export`, `config` sub-commands.
-* **YAML loading** — the one place that owns the `pyyaml` runtime dependency
-  and converts YAML study files into structured data.
+* **YAML dependency ownership** — declares `pyyaml` as a runtime dependency
+  so that Core's optional `fbf.core.study.builder.load_yaml` convenience
+  function can operate. The actual YAML parsing logic is owned by Core.
 * **Presentation** — human-readable tables, progress bars, formatted error
   messages, stdout/stderr routing.
 * **Integration glue** — translates CLI arguments into `fbf.core` API calls and
@@ -109,23 +107,17 @@ The Core API is organised in three access tiers:
 CLI production code and CLI tests are **forbidden** from importing Tier 3 modules.
 Core tests may freely test implementation details.
 
-### 4.1 Tier 1 Facade (`fbf.core.__all__`)
+### 4.1 Tier 1 Public Surface
 
-```python
-from fbf.core import (
-    StudyConfiguration,
-    StudyPlanResult,
-    build_study_plan,
-    ExecutionMode,
-    ExecutionOptions,
-    execute_study_plan,
-    ResearchExecutionResult,
-    optimize_study_swr,
-    StudyRepository,
-    create_study_repository,
-    CoreError,
-)
-```
+Tier 1 (`fbf.core`) is the **curated public surface intended for external
+consumers**. It re-exports the essential types and functions needed to
+configure, execute, and persist simulations without reaching into internal
+modules.
+
+The exact exported symbol set is authoritative in the package (`fbf.core.__all__`)
+and guarded by the `test_public_facade_symbols` contract test. This document
+describes the boundary and purpose; the package remains authoritative for the
+complete symbol list.
 
 ---
 
@@ -243,9 +235,26 @@ cd fbf-cli && python -m build --wheel
 
 1. `fbf-core` is usable without `fbf-cli` installed.
 2. `fbf-core` has zero third-party runtime dependencies.
-3. All financial arithmetic uses `decimal.Decimal` — no `float` for monetary values.
+3. Monetary values use `decimal.Decimal` — no `float` for `Money` objects or
+   monetary domain operations. Derived statistical metrics may use other numeric
+   representations where explicitly appropriate.
 4. The fast path is bit-exact against the reference monthly pipeline.
 5. ERN oracle acceptance matrix passes with exact `Decimal` equality (no float tolerance).
 6. CLI imports exclusively through the public Core API (Tier 1 and Tier 2).
-7. No history is rewritten in either repository after the P1.9/P1.10 migration commit.
-8. The legacy monorepo (`simulador_jubilacion`) is preserved as a read-only historical archive.
+7. No history is rewritten in either repository after the initial migration commit.
+
+---
+
+## 10. Configuration Resolution
+
+CLI configuration follows a three-level precedence:
+
+```
+CLI flags  >  configuration file  >  built-in defaults
+```
+
+* Precedence applies per value, allowing partial overrides.
+* CLI arguments affect only the current invocation and do not mutate the
+  configuration file.
+* If the configuration file is missing or malformed, commands proceed with
+  built-in defaults.

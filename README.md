@@ -47,13 +47,13 @@ pip install fbf-cli          # installs fbf-core and pyyaml automatically
 
 ```bash
 # Validate a study file
-fbf validate examples/studies/sample_study.yaml
+fbf validate examples/studies/basic_minimal.yaml
 
 # Run a study
-fbf run examples/studies/sample_study.yaml
+fbf run examples/studies/basic_minimal.yaml
 
 # Optimise SWR
-fbf optimize examples/studies/optimise_swr.yaml
+fbf optimize examples/studies/ern_grid.yaml
 
 # Show saved studies
 fbf list
@@ -67,10 +67,10 @@ fbf list
 # One-time setup (assumes fbf-core already installed or editable)
 python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -e /path/to/fbf-core          # or: pip install fbf-core
+pip install -e "../fbf-core"          # or: pip install fbf-core
 pip install -e ".[dev]"
 
-pytest                     # run all 312 tests
+pytest                     # run the full test suite
 mypy --strict src          # type check
 ruff check src tests       # lint
 ```
