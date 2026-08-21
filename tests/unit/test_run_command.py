@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
 from fbf.core.domain.model.money import Currency, Money
+from fbf.core.execution.pipeline.simulation import SimulationResult
 from fbf.core.execution.result import ResearchExecutionResult
 from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 from fbf.core.study.plan import ResearchPlan
@@ -413,24 +414,14 @@ withdrawal_policy:
         assert "ERROR" in out
 
 
-def _make_fake_simulation_result() -> "SimulationResult":
+def _make_fake_simulation_result() -> SimulationResult:
     """Build a SimulationResult that satisfies the validation comparison."""
-    from fbf.core.execution.pipeline.simulation import (
-        SimulationResult,
-        SimulationStatistics,
-        SimulationTimeline,
-    )
+    from tests.fixtures.core_factories import make_simulation_result
 
-    return SimulationResult(
-        timeline=SimulationTimeline(monthly_results=()),
-        statistics=SimulationStatistics(
-            final_wealth=Money(Decimal("1000000"), Currency.EUR),
-            max_drawdown=0.0,
-            success=True,
-            failure_month=None,
-            months_simulated=360,
-            execution_time_seconds=0.01,
-        ),
+    return make_simulation_result(
+        success=True,
+        final_wealth=Decimal("1000000"),
+        months_simulated=360,
     )
 
 
