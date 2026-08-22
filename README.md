@@ -98,8 +98,6 @@ fbf-cli/
 │           │   ├── list_command.py
 │           │   ├── export_command.py
 │           │   └── config_command.py
-│           ├── presentation/        # output formatters, table renderers
-│           └── loaders/             # YAML loaders and study-file parsers
 ├── tests/
 │   ├── unit/                        # per-command unit tests
 │   ├── integration/                 # end-to-end workflow tests
