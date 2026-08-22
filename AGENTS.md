@@ -104,8 +104,17 @@ be clean under the plain `ruff check src tests` form above.
 
 * Unit tests (per-command): `tests/unit/test_<command>_command.py`
 * Integration tests (multi-command workflows): `tests/integration/`
-* E2E tests (full subprocess harness): `tests/e2e/`
 * Boundary contract tests: `tests/contract/`
+
+### E2E / Oracle Tests
+
+The heavyweight E2E/oracle tests (ERN SWR replication, full-grid validation) live
+in `fbf-core/tests/oracle/`, not in this repository. The `tests/e2e/` directory
+here contains only the `CliHarness` subprocess wrapper used by fbf-core's oracle
+tests. Do not add heavyweight E2E workloads to fbf-cli — they belong in fbf-core.
+
+See `fbf-core/AGENTS.md` → "Heavyweight E2E / Oracle Tests" for the invocation
+hierarchy and environment variable gating.
 
 ---
 
