@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install fbf-core from PyPI
+        run: pip install "fbf-core>=0.1.0,<0.2.0"
+
+      - name: Install development dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Ruff lint
+        run: ruff check src tests
+
+      - name: Mypy type check
+        run: mypy --strict src
+
+      - name: Pytest
+        run: pytest -p no:cacheprovider
+
+  packaging:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install build tools
+        run: pip install build twine
+
+      - name: Build package
+        run: python -m build
+
+      - name: Check distribution metadata
+        run: twine check dist/*
+
+      - name: Create fresh virtual environment
+        run: python -m venv /tmp/smoke-test
+
+      - name: Install fbf-cli from built wheel
+        run: /tmp/smoke-test/bin/pip install dist/*.whl
+
+      - name: Verify sim-retire entry point
+        run: /tmp/smoke-test/bin/sim-retire --help
+
+      - name: Verify fbf entry point
+        run: /tmp/smoke-test/bin/fbf --help
