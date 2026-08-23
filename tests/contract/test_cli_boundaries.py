@@ -54,10 +54,10 @@ _ALLOWED_TEST_TIER3_MODULES = {
     "fbf.core.execution.pipeline.simulation",
     "fbf.core.execution.pipeline.simulation_context",
     "fbf.core.execution.result",
-    # Fast-path / reference-chaining strategy equivalence contracts.
+    # Reference / fast-path strategy equivalence contracts.
     "fbf.core.execution.strategies.fast_path",
     "fbf.core.execution.strategies.parallel_executor",
-    "fbf.core.execution.strategies.reference_chaining",
+    "fbf.core.execution.strategies.reference",
     # SWR optimizer internals exercised by the optimize command tests.
     "fbf.core.optimization.swr_optimizer",
     # Persistence round-trip fixtures, schema assertions, and error mapping.

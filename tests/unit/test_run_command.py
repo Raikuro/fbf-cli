@@ -77,9 +77,8 @@ withdrawal_policy:
 """
 
 # Single-config, single-horizon study: exactly one unit per cohort, so every
-# chaining family is a singleton and ``derived_results == 0``.  Reference
-# Chained still evaluates such plans through the canonical engine, exactly as
-# before.
+# derivation group is a singleton and ``derived_results == 0``.  Reference
+# still evaluates such plans through the canonical engine, exactly as before.
 _VALID_SINGLE_UNIT_YAML = """\
 metadata:
   name: "Test Single Unit Study"
@@ -98,7 +97,7 @@ withdrawal_policy:
 
 # Multi-horizon grid study: every cohort carries two horizons whose datasets
 # are identity prefixes of the longest, so ``derived_results > 0`` and the
-# default routes to the chained Reference executor.
+    # default routes to the Reference executor.
 _VALID_GRID_YAML = """\
 metadata:
   name: "Test Grid Study"
@@ -482,9 +481,9 @@ class TestExecutionModeSelection:
     """The CLI selects an exact execution mode explicitly and rejects
     incompatible combinations rather than silently picking one.
 
-    Reference Chained is the sole reference execution strategy: the default
-    (no flag) and ``--reference-chained`` both route through the chained
-    Reference executor for every plan, chainable or not.  ``--fast-path`` is a
+    Reference is the sole reference execution strategy: the default
+    (no flag) and ``--reference`` both route through the Reference
+    executor for every plan, derivable or not.  ``--fast-path`` is a
     separate opt-in."""
 
     def _capture(
@@ -517,16 +516,16 @@ class TestExecutionModeSelection:
 
             monkeypatch.setattr(pe, "sequential_execute", fake_sequential)
 
-    def _capture_chained(
+    def _capture_reference(
         self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object]
     ) -> None:
-        """Patch the slice-dispatch call site used by ``execute_reference_chained``.
+        """Patch the slice-dispatch call site used by ``execute_reference``.
 
-        ``reference_chaining`` binds ``parallel_execute`` at import time, so
+        ``reference`` binds ``parallel_execute`` at import time, so
         patching the executor module's attribute does not intercept the slice
         dispatch.  Patch the module-local name instead.
         """
-        import fbf.core.execution.strategies.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference as ref
 
         def fake_slice_parallel(
             plan: ResearchPlan,
@@ -538,65 +537,65 @@ class TestExecutionModeSelection:
             capture["workers"] = max_workers
             return _make_fake_executor_result(plan, **kwargs)
 
-        monkeypatch.setattr(rchain, "parallel_execute", fake_slice_parallel)
+        monkeypatch.setattr(ref, "parallel_execute", fake_slice_parallel)
 
-    def test_default_single_horizon_plan_uses_chained_executor(
+    def test_default_single_horizon_plan_uses_reference_executor(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A single-config, single-horizon plan without any flag routes through
-        the chained Reference executor: Reference Chained is the sole reference
-        strategy, so non-chainable plans run through the same dispatch (each
+        the Reference executor: Reference is the sole reference
+        strategy, so non-derivable plans run through the same dispatch (each
         unit evaluated through the canonical engine inside the executor)."""
-        from fbf.core.execution.strategies.reference_chaining import (
-            ChainedReferenceSimulationExecutor,
+        from fbf.core.execution.strategies.reference import (
+            ReferenceSimulationExecutor,
         )
 
         capture: dict[str, object] = {}
-        self._capture_chained(monkeypatch, capture)
+        self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_SINGLE_UNIT_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ChainedReferenceSimulationExecutor)
+        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
 
-    def test_default_chainable_grid_uses_chained_executor(
+    def test_default_derivable_grid_uses_reference_executor(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A multi-horizon grid without any flag routes through the chained
-        Reference executor by default (it benefits from horizon chaining)."""
-        from fbf.core.execution.strategies.reference_chaining import (
-            ChainedReferenceSimulationExecutor,
+        """A multi-horizon grid without any flag routes through the Reference
+        executor by default (it benefits from horizon derivation)."""
+        from fbf.core.execution.strategies.reference import (
+            ReferenceSimulationExecutor,
         )
 
         capture: dict[str, object] = {}
-        self._capture_chained(monkeypatch, capture)
+        self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "grid.yaml", _VALID_GRID_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ChainedReferenceSimulationExecutor)
+        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
 
-    def test_reference_chained_uses_chained_executor(
+    def test_reference_uses_reference_executor(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """--reference-chained selects ChainedReferenceSimulationExecutor."""
-        from fbf.core.execution.strategies.reference_chaining import (
-            ChainedReferenceSimulationExecutor,
+        """--reference selects ReferenceSimulationExecutor."""
+        from fbf.core.execution.strategies.reference import (
+            ReferenceSimulationExecutor,
         )
 
         capture: dict[str, object] = {}
-        self._capture_chained(monkeypatch, capture)
+        self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--reference-chained", "--no-persist", str(study_file)])
+        rc = main(["run", "--reference", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ChainedReferenceSimulationExecutor)
+        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
 
     def test_fast_path_remains_separate_opt_in(
         self,
@@ -605,49 +604,49 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """--fast-path still selects the fast-path executor, independently."""
-        from fbf.core.execution.strategies.fast_path import ChainedFastPathSimulationExecutor
+        from fbf.core.execution.strategies.fast_path import FastPathSimulationExecutor
 
         capture: dict[str, object] = {}
         self._capture(monkeypatch, capture, parallel=False)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", "--fast-path", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ChainedFastPathSimulationExecutor)
+        assert isinstance(capture["executor"], FastPathSimulationExecutor)
 
-    def test_reference_chained_conflicts_with_fast_path(
+    def test_reference_conflicts_with_fast_path(
         self,
         tmp_path: Path,
         mock_dataset: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """Fast-path + reference-chained is rejected explicitly at pre-flight."""
+        """Fast-path + reference is rejected explicitly at pre-flight."""
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(
-            ["run", "--reference-chained", "--fast-path", "--no-persist", str(study_file)]
+            ["run", "--reference", "--fast-path", "--no-persist", str(study_file)]
         )
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
-        assert "--reference-chained" in out
+        assert "--reference" in out
         assert "--fast-path" in out
 
-    def test_reference_chained_workers_parallel_preserved(
+    def test_reference_workers_parallel_preserved(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """With --workers N, slice dispatch passes the chained executor + N."""
-        from fbf.core.execution.strategies.reference_chaining import (
-            ChainedReferenceSimulationExecutor,
+        """With --workers N, slice dispatch passes the Reference executor + N."""
+        from fbf.core.execution.strategies.reference import (
+            ReferenceSimulationExecutor,
         )
 
         capture: dict[str, object] = {}
-        self._capture_chained(monkeypatch, capture)
+        self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(
             [
                 "run",
-                "--reference-chained",
+                "--reference",
                 "--workers",
                 "3",
                 "--no-persist",
@@ -655,26 +654,26 @@ class TestExecutionModeSelection:
             ]
         )
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ChainedReferenceSimulationExecutor)
+        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
         assert capture["workers"] == 3
 
-    def test_reference_chained_reports_coverage(
+    def test_reference_reports_coverage(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The completion summary reports reference-chained chaining counts."""
-        import fbf.core.execution.strategies.reference_chaining as rchain
+        """The completion summary reports reference derivation counts."""
+        import fbf.core.execution.strategies.reference as ref
 
-        monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--reference-chained", "--no-persist", str(study_file)])
+        rc = main(["run", "--reference", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "Reference Chained:" in out
-        assert "Chained Groups:" in out
+        assert "Reference:" in out
+        assert "Horizon Groups:" in out
         assert "Longest Path:" in out
         assert "Month-Work:" in out
 
@@ -793,11 +792,11 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference as ref
 
         repo_cls = unittest.mock.Mock()
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", "--no-persist", "--summary-only", str(study_file)])
@@ -815,7 +814,7 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference as ref
 
         repo_cls = unittest.mock.Mock()
         repo = unittest.mock.Mock()
@@ -824,7 +823,7 @@ class TestPersistenceControls:
         repo.save_execution_result.return_value = "res-1"
         repo_cls.return_value = repo
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", str(study_file)])
@@ -845,7 +844,7 @@ class TestPersistenceControls:
         ``Persistence failed`` warning, and still exits SUCCESS."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference_chaining as rchain
+        import fbf.core.execution.strategies.reference as ref
         from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError
 
         repo = unittest.mock.Mock()
@@ -854,7 +853,7 @@ class TestPersistenceControls:
         )
         repo_cls = unittest.mock.Mock(return_value=repo)
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(rchain, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", str(study_file)])

@@ -48,7 +48,7 @@ There is **no umbrella `fbf/.git`** and no monorepo layer.
   `SimulationStatisticsBuilder` after the simulation loop completes.
 * **Closed-form fast path** — analytical recurrence for constant-policy studies,
   validated to be bit-exact against the reference pipeline.
-* **Multi-horizon execution strategies** — parallel execution, reference-chaining
+* **Multi-horizon execution strategies** — parallel execution, reference execution
   for historical datasets, and closed-form fast path for constant-policy studies.
 * **Study planning** — cohort generation, parameter sweeps, experiment
   definitions.

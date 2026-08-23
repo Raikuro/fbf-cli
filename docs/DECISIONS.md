@@ -70,7 +70,7 @@ appended in canonical sorted order.
 
 ## Grouping Key Hardening
 
-**Decision:** Chaining group key extended to include `initial_wealth` and
+**Decision:** Group key extended to include `initial_wealth` and
 `initial_portfolio`. Dataset prefix verification uses object identity (`is`).
 
 **Why:** A key limited to `(start_date, equity_allocation, withdrawal_rate)`
@@ -80,4 +80,4 @@ silently merged contexts with different datasets or wealth levels.
 52% overhead; identity-based check costs only 2.9%.
 
 **Consequence:** Contexts differing in dataset, wealth, or portfolio never
-cross-derive. Legitimate prefix patterns still chain correctly.
+cross-derive. Legitimate prefix patterns still derive correctly.

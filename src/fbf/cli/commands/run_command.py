@@ -221,13 +221,13 @@ class RunCommand(BaseCommand):
             "reference Decimal engine)",
         )
         parser.add_argument(
-            "--reference-chained",
+            "--reference",
             action="store_true",
-            help="Explicitly use the chained Reference executor: reproduce the "
+            help="Explicitly use the Reference executor: reproduce the "
             "canonical Reference Decimal run for each family's longest horizon "
             "and derive shorter-horizon results from it bit-exactly. This is "
             "the default exact execution mode for plans that benefit from "
-            "horizon chaining; the flag documents intent and preserves existing "
+            "horizon derivation; the flag documents intent and preserves existing "
             "scripts (cannot be combined with --fast-path)",
         )
         parser.add_argument(
@@ -341,12 +341,12 @@ class RunCommand(BaseCommand):
         execution_mode_flags = []
         if args.fast_path:
             execution_mode_flags.append("--fast-path")
-        if args.reference_chained:
-            execution_mode_flags.append("--reference-chained")
+        if args.reference:
+            execution_mode_flags.append("--reference")
         if len(execution_mode_flags) > 1:
             flags_text = " and ".join(execution_mode_flags)
             print("ERROR: execution-mode flags are mutually exclusive: " + flags_text)
-            print("       Request exactly one; the default is Reference Chained.")
+            print("       Request exactly one; the default is Reference.")
             return ExitCode.VALIDATION_ERROR
 
         if args.validate:
@@ -373,19 +373,19 @@ class RunCommand(BaseCommand):
         start_time = time.perf_counter()
 
         # --- 11a. Execute ----------------------------------------------------
-        # Reference Chained is the sole reference execution strategy: every
-        # reference run (no flag, or ``--reference-chained``) routes through the
-        # chained Reference executor.  It materializes ~0.37 MiB of timeline
+        # Reference is the sole reference execution strategy: every
+        # reference run (no flag, or ``--reference``) routes through the
+        # Reference executor.  It materializes ~0.37 MiB of timeline
         # payload per unit, so whole-plan dispatch (~110 GiB for the ERN grid)
         # must never be handed to a single executor call — it goes through the
-        # memory-safe cohort-slice dispatch instead.  Non-chainable plans (no
+        # memory-safe cohort-slice dispatch instead.  Non-derivable plans (no
         # derived results) run through the same dispatch: each unit is evaluated
         # through the canonical Decimal engine inside the executor, so there is
         # no separate reference path.
         if args.fast_path:
-            from fbf.core.execution import ChainedFastPathSimulationExecutor
+            from fbf.core.execution import FastPathSimulationExecutor
 
-            simulation_executor = ChainedFastPathSimulationExecutor(precision="float")
+            simulation_executor = FastPathSimulationExecutor(precision="float")
             try:
                 if workers == 1:
                     from fbf.core.execution import (
@@ -417,11 +417,11 @@ class RunCommand(BaseCommand):
                 return ExitCode.ERROR
         else:
             from fbf.core.execution import (
-                execute_reference_chained,
+                execute_reference,
             )
 
             try:
-                research_result = execute_reference_chained(
+                research_result = execute_reference(
                     plan,
                     max_workers=workers,
                     progress_callback=progress.update,
@@ -472,7 +472,7 @@ class RunCommand(BaseCommand):
         print(f"Units Failed:   {failure_count:,}")
         if args.fast_path:
             from fbf.core.execution import (
-                expected_chaining_report,
+                expected_report,
                 fast_path_unit_counts,
                 reference_month_work,
             )
@@ -480,38 +480,38 @@ class RunCommand(BaseCommand):
             fast_units, reference_units = fast_path_unit_counts(plan)
             print(f"Fast Path:      {fast_units:,} units (closed form)")
             print(f"Reference Path: {reference_units:,} units (fallback)")
-            report = expected_chaining_report(plan)
-            if report.chained_groups:
-                print(f"Chained Groups: {report.chained_groups:,} families")
+            report = expected_report(plan)
+            if report.groups:
+                print(f"Horizon Groups: {report.groups:,} families")
                 print(
                     f"Longest Path:   {report.longest_path_evaluations:,} "
                     f"evaluation(s) reused for {report.derived_results:,} derived unit(s)"
                 )
             print(
-                f"Month-Work:     {report.month_work:,} months (chained) "
+                f"Month-Work:     {report.month_work:,} months "
                 f"/ {reference_month_work(plan):,} months (reference)"
             )
         if not args.fast_path:
             from fbf.core.execution import (
-                expected_reference_chaining_report,
+                expected_reference_report,
                 reference_month_work,
             )
 
-            chained_report = expected_reference_chaining_report(plan)
-            print(f"Reference Chained: {chained_report.logical_units:,} units (chained reference)")
-            if chained_report.independent_evaluations:
+            ref_report = expected_reference_report(plan)
+            print(f"Reference: {ref_report.logical_units:,} units")
+            if ref_report.independent_evaluations:
                 print(
-                    f"Direct Evaluations: {chained_report.independent_evaluations:,} units "
+                    f"Direct Evaluations: {ref_report.independent_evaluations:,} units "
                     f"(non-prefix fallback)"
                 )
-            if chained_report.chained_groups:
-                print(f"Chained Groups: {chained_report.chained_groups:,} families")
+            if ref_report.groups:
+                print(f"Horizon Groups: {ref_report.groups:,} families")
                 print(
-                    f"Longest Path:   {chained_report.longest_path_evaluations:,} "
-                    f"evaluation(s) reused for {chained_report.derived_results:,} derived unit(s)"
+                    f"Longest Path:   {ref_report.longest_path_evaluations:,} "
+                    f"evaluation(s) reused for {ref_report.derived_results:,} derived unit(s)"
                 )
             print(
-                f"Month-Work:     {chained_report.month_work:,} months (chained) "
+                f"Month-Work:     {ref_report.month_work:,} months "
                 f"/ {reference_month_work(plan):,} months (reference)"
             )
         print(f"Execution Time: {_format_duration(elapsed)}")
