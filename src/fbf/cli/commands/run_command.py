@@ -237,6 +237,11 @@ class RunCommand(BaseCommand):
             "both the fast path and the canonical Decimal reference engine and "
             "fail loudly on any divergence; requires --fast-path",
         )
+        parser.add_argument(
+            "--profile",
+            action="store_true",
+            help="Collect and print execution phase timings and statistics",
+        )
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
         study_path = Path(args.study_file)
@@ -367,8 +372,11 @@ class RunCommand(BaseCommand):
                     f"Validation:     OK ({sampled_units} fast-path unit(s) vs Decimal reference)"
                 )
 
+        from fbf.core.execution.profiling import ExecutionProfiler, NoOpProfiler
+
         from fbf.cli.progress import ProgressDisplay
 
+        profiler = ExecutionProfiler() if getattr(args, "profile", False) else NoOpProfiler()
         progress = ProgressDisplay(total_units)
         start_time = time.perf_counter()
 
@@ -397,6 +405,7 @@ class RunCommand(BaseCommand):
                         simulation_executor=simulation_executor,
                         progress_callback=progress.update,
                         summary_only=args.summary_only,
+                        profiler=profiler,
                     )
                 else:
                     from fbf.core.execution import (
@@ -409,6 +418,7 @@ class RunCommand(BaseCommand):
                         simulation_executor=simulation_executor,
                         progress_callback=progress.update,
                         summary_only=args.summary_only,
+                        profiler=profiler,
                     )
             except Exception as exc:
                 progress.finish()
@@ -426,6 +436,7 @@ class RunCommand(BaseCommand):
                     max_workers=workers,
                     progress_callback=progress.update,
                     summary_only=args.summary_only,
+                    profiler=profiler,
                 )
             except Exception as exc:
                 progress.finish()
@@ -519,5 +530,9 @@ class RunCommand(BaseCommand):
         # --- 14. Per-cell results ---------------------------------------------
         if args.summary_only and not args.persist_study:
             _print_grid_per_cell_results(plan, sim_results)
+
+        if getattr(args, "profile", False):
+            print()
+            print(profiler.get_report().format())
 
         return ExitCode.SUCCESS
