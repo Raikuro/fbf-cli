@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 from fbf.core.domain import Currency, Money
+from fbf.core.domain.policies import WithdrawalPolicyType
 from fbf.core.execution import ResearchExecutionResult
 from fbf.core.optimization import (
     EvaluationResult,
@@ -49,10 +50,10 @@ def _canonical_param_key(config: Any) -> str:
 
 def _withdrawal_policy_label(policy_type: str) -> str:
     """Human-readable withdrawal-policy label for the comparison header."""
-    return {
-        "ConstantWithdrawalPolicy": "Constant",
-        "FixedRealWithdrawalPolicy": "Fixed Real",
-    }.get(policy_type, policy_type)
+    try:
+        return WithdrawalPolicyType.from_yaml_name(policy_type).display_name
+    except ValueError:
+        return policy_type
 
 
 def _parse_strategy_filter(value: str) -> tuple[str, Any]:
