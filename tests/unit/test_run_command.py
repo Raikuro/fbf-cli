@@ -764,7 +764,7 @@ class TestPersistenceControls:
         monkeypatch.setattr(
             fp,
             "evaluate_closed_form",
-            lambda ctx, precision: _make_fake_simulation_result(),
+            lambda ctx: _make_fake_simulation_result(),
         )
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)

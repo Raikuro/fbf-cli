@@ -372,7 +372,7 @@ class RunCommand(BaseCommand):
                     f"Validation:     OK ({sampled_units} fast-path unit(s) vs Decimal reference)"
                 )
 
-        from fbf.core.execution.profiling import ExecutionProfiler, NoOpProfiler
+        from fbf.core.execution import ExecutionProfiler, NoOpProfiler
 
         from fbf.cli.progress import ProgressDisplay
 
@@ -393,7 +393,7 @@ class RunCommand(BaseCommand):
         if args.fast_path:
             from fbf.core.execution import FastPathSimulationExecutor
 
-            simulation_executor = FastPathSimulationExecutor(precision="float")
+            simulation_executor = FastPathSimulationExecutor()
             try:
                 if workers == 1:
                     from fbf.core.execution import (
