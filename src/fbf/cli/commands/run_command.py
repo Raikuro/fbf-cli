@@ -18,10 +18,21 @@ from fbf.core.persistence import (
     SQLiteRepository,
     create_persistence_context,
 )
+from fbf.core.datasets import load_canonical_dataset
+from fbf.core.application import run_study
+from fbf.core.execution import ExecutionBackend, ExecutionStrategy
 from fbf.core.study import (
+    OmyStudyConfiguration,
     StudyConfiguration,
+    build_omy_study_plan,
     build_study_plan,
     load_yaml,
+)
+from fbf.core.research.part3_pipeline import execute_part3_pipeline
+from fbf.core.research.part3_planner import (
+    Part3PlannerConfig,
+    load_manifest,
+    materialize_part3_plan,
 )
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
@@ -285,19 +296,72 @@ class RunCommand(BaseCommand):
             print(f"ERROR: Invalid study configuration: {exc}")
             return ExitCode.VALIDATION_ERROR
 
+        # Detect Part 3 and OMY configurations early
+        is_part3 = (
+            study_config.allocation_policy_type == "ConstantAllocationPolicy"
+            and study_config.withdrawal_policy_type == "FixedRealWithdrawalPolicy"
+            and study_config.withdrawal_policy_values is not None
+            and any(float(v) == 0.035 for v in study_config.withdrawal_policy_values)
+            and any(float(v) == 0.0325 for v in study_config.withdrawal_policy_values)
+            and any(float(v) == 0.04 for v in study_config.withdrawal_policy_values)
+        )
+        is_omy = study_config.omy_contribution_amount is not None
+
         # --- 3. Build the unified plan ----------------------------------------
         try:
-            built = build_study_plan(
-                study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
-            )
+            if is_omy:
+                # OMY study (Part 42): build with accumulation phase
+                omy_config = OmyStudyConfiguration(
+                    base_config=study_config,
+                    contribution_amount=Money(study_config.omy_contribution_amount, Currency.EUR),
+                    equity_weight=study_config.omy_equity_weight,
+                    bond_weight=study_config.omy_bond_weight,
+                    original_initial_wealth=Money(study_config.omy_original_initial_wealth, Currency.EUR),
+                    fv_target_fraction=study_config.final_value_target_values[0]
+                    if study_config.final_value_target_values
+                    else Decimal("0"),
+                )
+                built = build_omy_study_plan(omy_config, context.data_dir)
+            elif is_part3:
+                # Part 3 study: use Part 3 planner and pipeline
+                planner_config = Part3PlannerConfig(
+                    equity_allocations=tuple(
+                        Decimal(str(v)) for v in study_config.allocation_policy_values
+                    ),
+                    withdrawal_rates=tuple(
+                        Decimal(str(v)) for v in study_config.withdrawal_policy_values
+                    ),
+                    horizon_years=study_config.horizon_years,
+                    final_value_targets=study_config.final_value_target_values
+                    if study_config.final_value_target_values
+                    else (Decimal("0"),),
+                    allocation_policy_type=study_config.allocation_policy_type,
+                    withdrawal_policy_type=study_config.withdrawal_policy_type,
+                )
+                manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
+                manifest = load_manifest(manifest_path)
+                trajectory = load_canonical_dataset(manifest_path.parent)
+                part3_plan = materialize_part3_plan(manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH)
+                built = part3_plan
+            else:
+                built = build_study_plan(
+                    study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
+                )
         except (ValueError, TypeError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}")
             return ExitCode.VALIDATION_ERROR
 
-        experiment_def = built.experiment_definition
-        plan = built.plan
-        cohorts = built.cohorts
-        param_configs = built.param_configs
+        if is_part3:
+            # Part3PlanResult has different attributes
+            experiment_def = built.plan.experiment_definition
+            plan = built.plan
+            cohorts = built.cohorts
+            param_configs = built.param_configs
+        else:
+            experiment_def = built.experiment_definition
+            plan = built.plan
+            cohorts = built.cohorts
+            param_configs = built.param_configs
 
         total_units = len(plan)
         num_cohorts = len(cohorts)
@@ -380,6 +444,16 @@ class RunCommand(BaseCommand):
         progress = ProgressDisplay(total_units)
         start_time = time.perf_counter()
 
+        # Detect Part 3 for execution path
+        is_part3 = (
+            study_config.allocation_policy_type == "ConstantAllocationPolicy"
+            and study_config.withdrawal_policy_type == "FixedRealWithdrawalPolicy"
+            and study_config.withdrawal_policy_values is not None
+            and any(float(v) == 0.035 for v in study_config.withdrawal_policy_values)
+            and any(float(v) == 0.0325 for v in study_config.withdrawal_policy_values)
+            and any(float(v) == 0.04 for v in study_config.withdrawal_policy_values)
+        )
+
         # --- 11a. Execute ----------------------------------------------------
         # Reference is the sole reference execution strategy: every
         # reference run (no flag, or ``--reference``) routes through the
@@ -390,59 +464,157 @@ class RunCommand(BaseCommand):
         # derived results) run through the same dispatch: each unit is evaluated
         # through the canonical Decimal engine inside the executor, so there is
         # no separate reference path.
-        if args.fast_path:
-            from fbf.core.execution import FastPathSimulationExecutor
+        if is_part3:
+            # Part 3 uses its own pipeline with CAPE regime aggregation
+            from fbf.core.execution import ExecutionOptions
 
-            simulation_executor = FastPathSimulationExecutor()
+            exec_options = ExecutionOptions(
+                strategy=ExecutionStrategy.AUTO if args.fast_path else ExecutionStrategy.SEQUENTIAL,
+                workers=workers,
+                summary_only=args.summary_only,
+            )
+            # For Part 3, we need the original Part3PlanResult, not the BuiltStudy
+            # Re-materialize the Part 3 plan
+            planner_config = Part3PlannerConfig(
+                equity_allocations=tuple(
+                    Decimal(str(v)) for v in study_config.allocation_policy_values
+                ),
+                withdrawal_rates=tuple(
+                    Decimal(str(v)) for v in study_config.withdrawal_policy_values
+                ),
+                horizon_years=study_config.horizon_years,
+                final_value_targets=study_config.final_value_target_values
+                if study_config.final_value_target_values
+                else (Decimal("0"),),
+                allocation_policy_type=study_config.allocation_policy_type,
+                withdrawal_policy_type=study_config.withdrawal_policy_type,
+            )
+            manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
+            manifest = load_manifest(manifest_path)
+            trajectory = load_canonical_dataset(manifest_path.parent)
+            part3_plan = materialize_part3_plan(manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH)
+            
+            exec_options = ExecutionOptions(
+                strategy=ExecutionStrategy.AUTO if args.fast_path else ExecutionStrategy.SEQUENTIAL,
+                workers=workers,
+                summary_only=args.summary_only,
+            )
             try:
-                if workers == 1:
-                    from fbf.core.execution import (
-                        sequential_execute,
-                    )
-
-                    research_result = sequential_execute(
-                        plan,
-                        simulation_executor=simulation_executor,
-                        progress_callback=progress.update,
-                        summary_only=args.summary_only,
-                        profiler=profiler,
-                    )
-                else:
-                    from fbf.core.execution import (
-                        parallel_execute,
-                    )
-
-                    research_result = parallel_execute(
-                        plan,
-                        max_workers=workers,
-                        simulation_executor=simulation_executor,
-                        progress_callback=progress.update,
-                        summary_only=args.summary_only,
-                        profiler=profiler,
-                    )
+                part3_result = execute_part3_pipeline(part3_plan, exec_options)
+                research_result = part3_result.execution
             except Exception as exc:
                 progress.finish()
                 elapsed = time.perf_counter() - start_time
                 print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
                 return ExitCode.ERROR
-        else:
-            from fbf.core.execution import (
-                execute_reference,
-            )
 
-            try:
-                research_result = execute_reference(
+            # Part 3 execution complete - print summary and return
+            progress.finish()
+            elapsed = time.perf_counter() - start_time
+            sim_results = research_result.results
+            success_count = sum(1 for r in sim_results if r.statistics.success)
+            failure_count = len(sim_results) - success_count
+            print("\u2501" * 47)
+            print("Execution Complete")
+            print("\u2501" * 47)
+            print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
+            print(f"Units Run:      {len(sim_results):,}")
+            print(f"Units Failed:   {failure_count:,}")
+            if args.fast_path:
+                from fbf.core.execution import (
+                    expected_report,
+                    fast_path_unit_counts,
+                    reference_month_work,
+                )
+                fast_units, reference_units = fast_path_unit_counts(plan)
+                print(f"Fast Path:      {fast_units:,} units (closed form)")
+                print(f"Reference Path: {reference_units:,} units (fallback)")
+                report = expected_report(plan)
+                if report.groups:
+                    print(f"Horizon Groups: {report.groups:,} families")
+                    print(
+                        f"Longest Path:   {report.longest_path_evaluations:,} "
+                        f"evaluation(s) reused for {report.derived_results:,} derived unit(s)"
+                    )
+                print(
+                    f"Month-Work:     {report.month_work:,} months "
+                    f"/ {reference_month_work(plan):,} months (reference)"
+                )
+            if not args.fast_path:
+                from fbf.core.execution import (
+                    expected_reference_report,
+                    reference_month_work,
+                )
+                ref_report = expected_reference_report(plan)
+                print(f"Reference: {ref_report.logical_units:,} units")
+                if ref_report.independent_evaluations:
+                    print(
+                        f"Direct Evaluations: {ref_report.independent_evaluations:,} units "
+                        f"(non-prefix fallback)"
+                    )
+                if ref_report.groups:
+                    print(f"Horizon Groups: {ref_report.groups:,} families")
+                    print(
+                        f"Longest Path:   {ref_report.longest_path_evaluations:,} "
+                        f"evaluation(s) reused for {ref_report.derived_results:,} derived unit(s)"
+                    )
+                print(
+                    f"Month-Work:     {ref_report.month_work:,} months "
+                    f"/ {reference_month_work(plan):,} months (reference)"
+                )
+            print(f"Execution Time: {_format_duration(elapsed)}")
+            return ExitCode.SUCCESS
+        elif args.fast_path:
+            from fbf.core.execution import FastPathSimulationExecutor
+
+            simulation_executor = FastPathSimulationExecutor()
+            if workers == 1:
+                from fbf.core.execution import (
+                    sequential_execute,
+                )
+
+                research_result = sequential_execute(
                     plan,
-                    max_workers=workers,
+                    simulation_executor=simulation_executor,
                     progress_callback=progress.update,
                     summary_only=args.summary_only,
                     profiler=profiler,
                 )
+            else:
+                from fbf.core.execution import (
+                    parallel_execute,
+                )
+
+                research_result = parallel_execute(
+                    plan,
+                    max_workers=workers,
+                    simulation_executor=simulation_executor,
+                    progress_callback=progress.update,
+                    summary_only=args.summary_only,
+                    profiler=profiler,
+                )
+        else:
+            # Default execution path (no --fast-path, no --reference, non-Part3):
+            # Use execute_study_plan with AUTO backend selection.
+            from fbf.core.execution import (
+                ExecutionOptions,
+                ExecutionStrategy,
+                execute_study_plan,
+            )
+
+            exec_options = ExecutionOptions(
+                strategy=ExecutionStrategy.AUTO,
+                workers=workers,
+                summary_only=args.summary_only,
+            )
+            try:
+                research_result = execute_study_plan(built, options=exec_options)
             except Exception as exc:
                 progress.finish()
                 elapsed = time.perf_counter() - start_time
                 print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
                 return ExitCode.ERROR
+
 
         progress.finish()
         elapsed = time.perf_counter() - start_time
@@ -502,7 +674,8 @@ class RunCommand(BaseCommand):
                 f"Month-Work:     {report.month_work:,} months "
                 f"/ {reference_month_work(plan):,} months (reference)"
             )
-        if not args.fast_path:
+        else:
+            # Default path (AUTO backend) or --reference: use Reference report
             from fbf.core.execution import (
                 expected_reference_report,
                 reference_month_work,
