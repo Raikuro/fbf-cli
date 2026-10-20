@@ -37,9 +37,8 @@ from fbf.core.study.plan import PlannedSimulationUnit, ResearchPlan
 # Shared test asset
 # ---------------------------------------------------------------------------
 
-_HELPER_ASSET = AssetClass(
-    id="acwi", name="ACWI", description="Global equities"
-)
+_HELPER_ASSET = AssetClass(id="equity", name="", description="")
+_HELPER_BOND = AssetClass(id="bond", name="", description="")
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +49,10 @@ _HELPER_ASSET = AssetClass(
 def make_snapshot(d: date) -> MarketSnapshot:
     return MarketSnapshot(
         date=d,
-        index_levels={_HELPER_ASSET: Decimal("100.00")},
+        index_levels={
+            _HELPER_ASSET: Decimal("100.00"),
+            _HELPER_BOND: Decimal("100.00"),
+        },
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -69,7 +71,7 @@ def make_dataset(num_months: int = 500, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="INTEGRATION_TEST_v1")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -82,8 +84,8 @@ class HelperAllocationPolicy(AllocationPolicy):
         self.equity_allocation = equity_allocation
 
     def decide(self, context: object) -> AllocationDecision:
-        equity = AssetClass(id="equity", name="Equity", description="")
-        bond = AssetClass(id="bond", name="Bond", description="")
+        equity = AssetClass(id="equity", name="", description="")
+        bond = AssetClass(id="bond", name="", description="")
         return AllocationDecision(
             reason="helper_allocation",
             allocation_target=AllocationTarget(weights={
@@ -180,6 +182,7 @@ def make_simulation_result(
             max_drawdown=0.05,
             success=success,
             failure_month=failure_month,
+            failure_state=None,
             months_simulated=months_simulated,
             execution_time_seconds=0.01,
         ),

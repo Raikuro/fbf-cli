@@ -12,12 +12,12 @@ from fbf.core.optimization.swr_optimizer import (
     OptimizerOutcome,
     SWROptimizer,
 )
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 
 from fbf.cli.commands import COMMANDS
 from fbf.cli.commands.optimize_command import OptimizeCommand
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -25,10 +25,11 @@ from fbf.cli.main import main
 
 
 def _make_snapshot(d: date) -> MarketSnapshot:
-    asset = AssetClass(id="acwi", name="ACWI", description="Global equities")
+    equity = AssetClass(id="equity", name="", description="")
+    bond = AssetClass(id="bond", name="", description="")
     return MarketSnapshot(
         date=d,
-        index_levels={asset: Decimal("100.00")},
+        index_levels={equity: Decimal("100.00"), bond: Decimal("100.00")},
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -47,7 +48,7 @@ def _make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -102,11 +103,10 @@ withdrawal_policy:
 
 
 @pytest.fixture
-def mock_dataset(monkeypatch: pytest.MonkeyPatch) -> None:
-    def mock_resolve(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-        return _make_dataset(500)
-
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve)
+def mock_dataset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
 
 
 @pytest.fixture

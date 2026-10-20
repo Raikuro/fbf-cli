@@ -24,21 +24,20 @@ from fbf.core.domain.policies.withdrawal_policy import WithdrawalPolicy
 from fbf.core.persistence.studies.sqlite import (
     PersistenceReconstructionContext,
     SQLiteRepository,
-    create_persistence_context,
 )
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 from fbf.core.study.internal.cohort.specification import CohortSpecification
 from fbf.core.study.internal.experiment.definition import ExperimentDefinition
 from fbf.core.study.internal.parameter.configuration import ParameterConfiguration
 from fbf.core.study.plan import PlannedSimulationUnit, ResearchPlan
 
+from tests.fixtures.core_factories import make_persistence_context
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-BENCHMARK_ASSET = AssetClass(
-    id="acwi", name="ACWI", description="Global equities"
-)
+BENCHMARK_ASSET = AssetClass(id="equity", name="", description="")
+BENCHMARK_BOND = AssetClass(id="bond", name="", description="")
 
 # ---------------------------------------------------------------------------
 # Timing utility (unused – benchmarks use inline time.perf_counter)
@@ -53,7 +52,10 @@ BENCHMARK_ASSET = AssetClass(
 def _snapshot(d: date) -> MarketSnapshot:
     return MarketSnapshot(
         date=d,
-        index_levels={BENCHMARK_ASSET: Decimal("100.00")},
+        index_levels={
+            BENCHMARK_ASSET: Decimal("100.00"),
+            BENCHMARK_BOND: Decimal("100.00"),
+        },
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -69,7 +71,7 @@ def make_benchmark_dataset(num_months: int, version: str = "BENCHMARK_v1") -> Da
         year = 2000 + (m - 1) // 12
         month = ((m - 1) % 12) + 1
         snapshots.append(_snapshot(date(year, month, 1)))
-    return Dataset(snapshots=snapshots, frequency="monthly", version=version)
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -84,8 +86,8 @@ class BenchmarkAllocationPolicy(AllocationPolicy):
     def decide(self, context: object) -> AllocationDecision:
         from fbf.core.domain.model.allocation import AllocationTarget
 
-        equity = AssetClass(id="equity", name="Equity", description="")
-        bond = AssetClass(id="bond", name="Bond", description="")
+        equity = AssetClass(id="equity", name="", description="")
+        bond = AssetClass(id="bond", name="", description="")
         return AllocationDecision(
             reason="benchmark_allocation",
             allocation_target=AllocationTarget(
@@ -161,16 +163,6 @@ def make_benchmark_plan(
 
 def make_benchmark_repo(path: Path) -> SQLiteRepository:
     return SQLiteRepository(str(path))
-
-
-def make_persistence_context(dataset: Dataset) -> PersistenceReconstructionContext:
-    resolver = DefaultDatasetResolver(datasets={dataset.version: dataset})
-    ctx = create_persistence_context()
-    return PersistenceReconstructionContext(
-        dataset_resolver=resolver,
-        policy_codecs=ctx.policy_codecs,
-        simulation_result_codec=ctx.simulation_result_codec,
-    )
 
 
 # ---------------------------------------------------------------------------

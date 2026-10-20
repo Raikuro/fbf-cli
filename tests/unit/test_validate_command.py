@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 
 from fbf.cli.commands import COMMANDS
 from fbf.cli.commands.validate_command import ValidateCommand
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -22,10 +22,11 @@ from fbf.cli.main import main
 
 
 def _make_snapshot(d: date) -> MarketSnapshot:
-    asset = AssetClass(id="acwi", name="ACWI", description="Global equities")
+    equity = AssetClass(id="equity", name="", description="")
+    bond = AssetClass(id="bond", name="", description="")
     return MarketSnapshot(
         date=d,
-        index_levels={asset: Decimal("100.00")},
+        index_levels={equity: Decimal("100.00"), bond: Decimal("100.00")},
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -44,7 +45,7 @@ def _make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -99,13 +100,11 @@ withdrawal_policy:
 
 
 @pytest.fixture
-def mock_dataset_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Monkeypatch DefaultDatasetResolver to return a test dataset."""
-
-    def mock_resolve(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-        return _make_dataset(500)
-
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve)
+def mock_dataset_resolver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Provide a canonical dataset and data directory to CLI invocations."""
+    patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
 
 
 @pytest.fixture(autouse=True)
@@ -189,14 +188,18 @@ class TestValidateCommand:
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Test that an unresolvable dataset identifier causes exit 2."""
+        """Test that a dataset loading failure causes exit 2."""
+        from fbf.core.persistence.studies.sqlite.errors import StudyNotFoundError
+
+        from tests.fixtures.cli_harness import inject_data_dir
+
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
 
-        def mock_resolve_fail(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-            from fbf.core.persistence.studies.sqlite.errors import StudyNotFoundError
-            raise StudyNotFoundError(f"Dataset not found: '{identifier}'")
+        def _fail(_data_dir: Path) -> Dataset:
+            raise StudyNotFoundError("Dataset not found")
 
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve_fail)
+        inject_data_dir(monkeypatch, tmp_path)
+        monkeypatch.setattr("fbf.core.study.builder.load_canonical_dataset", _fail)
         rc = main(["validate", str(study_file)])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
@@ -210,11 +213,7 @@ class TestValidateCommand:
     ) -> None:
         """A dataset too small for the requested horizon should fail."""
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-
-        def mock_resolve_small(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-            return _make_dataset(12)  # only 12 months, needs 360
-
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve_small)
+        patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(12))
         rc = main(["validate", str(study_file)])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
@@ -489,7 +488,7 @@ class TestValidateCommandWithRealDataset:
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: _make_dataset(500))
+        patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["validate", str(study_file)])
         assert rc == ExitCode.SUCCESS
@@ -502,7 +501,7 @@ class TestValidateCommandWithRealDataset:
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: _make_dataset(500))
+        patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["validate", str(study_file)])
         assert rc == ExitCode.SUCCESS

@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
-from fbf.core.persistence.studies.sqlite import DefaultDatasetResolver
 
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 _GRID_YAML = """\
 metadata:
@@ -55,12 +55,12 @@ def _dataset(months: int = 96) -> Dataset:
         month += 1
         if month == 13:
             year, month = year + 1, 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 @pytest.fixture
 def grid_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda _self, _id: _dataset())
+    patch_cli_dataset(monkeypatch, tmp_path, _dataset())
     path = tmp_path / "grid.yaml"
     path.write_text(_GRID_YAML, encoding="utf-8")
     return path

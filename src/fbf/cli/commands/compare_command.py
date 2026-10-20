@@ -257,7 +257,7 @@ class CompareCommand(BaseCommand):
 
         try:
             built = build_study_plan(study_config, context.data_dir, capital)
-        except (ValueError, TypeError, RepositoryError) as exc:
+        except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}", file=sys.stderr)
             return ExitCode.VALIDATION_ERROR
 

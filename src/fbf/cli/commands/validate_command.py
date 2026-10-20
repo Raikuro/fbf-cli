@@ -124,7 +124,7 @@ class ValidateCommand(BaseCommand):
             built = build_study_plan(
                 study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
             )
-        except (ValueError, TypeError, RepositoryError) as exc:
+        except (ValueError, TypeError, OSError, RepositoryError) as exc:
             _print_section("ExperimentDefinition: invalid", False, str(exc))
             _print_verdict(errors, warnings)
             return ExitCode.VALIDATION_ERROR
@@ -138,7 +138,6 @@ class ValidateCommand(BaseCommand):
         exp_details = [f"   Name: {experiment_def.name}"]
         if study_config.version:
             exp_details.append(f"   Version: {study_config.version}")
-        exp_details.append(f"   Dataset: {study_config.dataset_identifier}")
         _print_section("ExperimentDefinition: valid", True, details=exp_details)
 
         # --- 5. Print Cohorts section ----------------------------------------

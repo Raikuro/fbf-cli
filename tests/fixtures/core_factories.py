@@ -26,12 +26,19 @@ from fbf.core.execution.pipeline.simulation import (
     SimulationStatistics,
     SimulationTimeline,
 )
+from fbf.core.persistence.studies.sqlite import (
+    AllocationPolicyCodec,
+    PersistenceReconstructionContext,
+    SimulationResultCodec,
+    WithdrawalPolicyCodec,
+)
 from fbf.core.study.internal.cohort.specification import CohortSpecification
 from fbf.core.study.internal.parameter.configuration import ParameterConfiguration
 from fbf.core.study.plan import PlannedSimulationUnit
 
 _NULL_PORTFOLIO = Portfolio(holdings=())
-_DEFAULT_ASSET = AssetClass(id="acwi", name="ACWI", description="Global equities")
+_DEFAULT_ASSET = AssetClass(id="equity", name="", description="")
+_BOND_ASSET = AssetClass(id="bond", name="", description="")
 
 
 def make_snapshot(d: date, asset: AssetClass | None = None) -> MarketSnapshot:
@@ -39,7 +46,7 @@ def make_snapshot(d: date, asset: AssetClass | None = None) -> MarketSnapshot:
     asset = asset or _DEFAULT_ASSET
     return MarketSnapshot(
         date=d,
-        index_levels={asset: Decimal("100.00")},
+        index_levels={asset: Decimal("100.00"), _BOND_ASSET: Decimal("100.00")},
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -59,7 +66,7 @@ def make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 def make_simulation_result(
@@ -77,9 +84,32 @@ def make_simulation_result(
             max_drawdown=max_drawdown,
             success=success,
             failure_month=failure_month,
+            failure_state=None,
             months_simulated=months_simulated,
             execution_time_seconds=0.1,
         ),
+    )
+
+
+class StaticDatasetLoader:
+    """Dataset loader that always returns one in-memory dataset."""
+
+    def __init__(self, dataset: Dataset) -> None:
+        self._dataset = dataset
+
+    def load(self) -> Dataset:
+        return self._dataset
+
+
+def make_persistence_context(dataset: Dataset) -> PersistenceReconstructionContext:
+    """Build a persistence context backed by a synthetic dataset."""
+    return PersistenceReconstructionContext(
+        dataset_loader=StaticDatasetLoader(dataset),
+        policy_codecs={
+            ("allocation", "AllocationPolicy"): AllocationPolicyCodec(),
+            ("withdrawal", "WithdrawalPolicy"): WithdrawalPolicyCodec(),
+        },
+        simulation_result_codec=SimulationResultCodec(),
     )
 
 

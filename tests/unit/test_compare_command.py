@@ -24,7 +24,6 @@ from fbf.core.execution.pipeline.simulation import (
 )
 from fbf.core.execution.pipeline.simulation_context import SimulationContext
 from fbf.core.execution.result import ResearchExecutionResult
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 from fbf.core.study.internal.cohort.specification import CohortSpecification
 from fbf.core.study.internal.experiment.definition import (
     ExperimentDefinition as ResearchExperimentDefinition,
@@ -42,6 +41,7 @@ from fbf.cli.commands.compare_command import (
 )
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -49,10 +49,11 @@ from fbf.cli.main import main
 
 
 def _make_snapshot(d: date) -> MarketSnapshot:
-    asset = AssetClass(id="acwi", name="ACWI", description="Global equities")
+    equity = AssetClass(id="equity", name="", description="")
+    bond = AssetClass(id="bond", name="", description="")
     return MarketSnapshot(
         date=d,
-        index_levels={asset: Decimal("100.00")},
+        index_levels={equity: Decimal("100.00"), bond: Decimal("100.00")},
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -71,7 +72,7 @@ def _make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +95,7 @@ def _make_simulation_result(
             max_drawdown=max_drawdown,
             success=success,
             failure_month=None,
+            failure_state=None,
             months_simulated=360,
             execution_time_seconds=0.1,
         ),
@@ -259,11 +261,10 @@ withdrawal_policy:
 
 
 @pytest.fixture
-def mock_dataset(monkeypatch: pytest.MonkeyPatch) -> None:
-    def mock_resolve(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-        return _make_dataset(500)
-
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve)
+def mock_dataset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
 
 
 def _generate_outcomes(plan: ResearchPlan) -> list[tuple[bool, Decimal, float]]:
@@ -686,11 +687,11 @@ withdrawal_policy:
         import fbf.cli.commands.compare_command as cc_mod
 
         strategy_data: dict[str, list[tuple[bool, Decimal, float]]] = {
-            "equity_allocation=0.75;horizon_years=30;withdrawal_rate=0.04": [
+            "equity_allocation=0.75": [
                 (True, Decimal("1200000"), 0.283),
                 (True, Decimal("1300000"), 0.250),
             ],
-            "equity_allocation=0.6;horizon_years=30;withdrawal_rate=0.04": [
+            "equity_allocation=0.6": [
                 (True, Decimal("1100000"), 0.321),
                 (False, Decimal("800000"), 0.400),
             ],
@@ -702,7 +703,10 @@ withdrawal_policy:
             result: ResearchExecutionResult,
             configs_by_key: dict[str, Any],
         ) -> list[EvaluationResult]:
-            data = strategy_data.get(label, [])
+            data = next(
+                (values for key, values in strategy_data.items() if key in label),
+                [],
+            )
             evals = []
             for success, fw, dd in data:
                 evals.append(

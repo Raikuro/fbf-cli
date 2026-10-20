@@ -18,10 +18,10 @@ from typing import Any
 
 import pytest
 import yaml
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 from .helpers import make_dataset
 
@@ -467,7 +467,7 @@ class TestConfigCliInteraction:
             "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
             encoding="utf-8",
         )
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: make_dataset(24))
+        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
         rc = main(["--config", str(cfg), "run", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
 
@@ -628,7 +628,7 @@ class TestConfigPrecedenceAndIsolation:
             "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
             encoding="utf-8",
         )
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: make_dataset(24))
+        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
         rc = main(["--config", str(nonexistent), "run", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -652,7 +652,7 @@ class TestConfigPrecedenceAndIsolation:
             "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
             encoding="utf-8",
         )
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: make_dataset(24))
+        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
         rc = main(["--config", str(cfg), "run", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -675,7 +675,7 @@ class TestConfigPrecedenceAndIsolation:
             "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
             encoding="utf-8",
         )
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: make_dataset(24))
+        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
         rc = main(["--config", str(cfg), "run", "--workers", "4", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
@@ -696,7 +696,7 @@ class TestConfigPrecedenceAndIsolation:
             "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
             encoding="utf-8",
         )
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: make_dataset(24))
+        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
 
         rc1 = main(["--config", str(cfg1), "run", "--dry-run", str(study)])
         assert rc1 == ExitCode.SUCCESS

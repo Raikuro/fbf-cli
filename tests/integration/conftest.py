@@ -23,10 +23,6 @@ from fbf.core.domain.model.portfolio import AssetHolding, Portfolio
 from fbf.core.domain.policies.allocation_policy import AllocationPolicy
 from fbf.core.domain.policies.decisions import AllocationDecision, WithdrawalDecision
 from fbf.core.domain.policies.withdrawal_policy import WithdrawalPolicy
-from fbf.core.persistence.studies.sqlite import (
-    create_persistence_context,
-)
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 from fbf.core.persistence.studies.sqlite.sqlite_repository import (
     PersistenceReconstructionContext,
     SQLiteRepository,
@@ -37,14 +33,14 @@ from fbf.core.study.internal.parameter.configuration import ParameterConfigurati
 from fbf.core.study.plan import PlannedSimulationUnit, ResearchPlan
 
 from fbf.cli.main import main
+from tests.fixtures.core_factories import make_persistence_context
 
 # ---------------------------------------------------------------------------
 # Asset class singleton reused across all integration fixtures
 # ---------------------------------------------------------------------------
 
-_INTEGRATION_ASSET = AssetClass(
-    id="acwi", name="ACWI", description="Global equities"
-)
+_INTEGRATION_ASSET = AssetClass(id="equity", name="", description="")
+_INTEGRATION_BOND = AssetClass(id="bond", name="", description="")
 
 
 # ---------------------------------------------------------------------------
@@ -55,7 +51,10 @@ _INTEGRATION_ASSET = AssetClass(
 def _make_snapshot(d: date) -> MarketSnapshot:
     return MarketSnapshot(
         date=d,
-        index_levels={_INTEGRATION_ASSET: Decimal("100.00")},
+        index_levels={
+            _INTEGRATION_ASSET: Decimal("100.00"),
+            _INTEGRATION_BOND: Decimal("100.00"),
+        },
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -74,7 +73,7 @@ def _make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="INTEGRATION_TEST_v1")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -88,8 +87,8 @@ class _IntegrationAllocationPolicy(AllocationPolicy):
 
     def decide(self, context: object) -> AllocationDecision:
         from fbf.core.domain.model.allocation import AllocationTarget
-        equity = AssetClass(id="equity", name="Equity", description="")
-        bond = AssetClass(id="bond", name="Bond", description="")
+        equity = AssetClass(id="equity", name="", description="")
+        bond = AssetClass(id="bond", name="", description="")
         return AllocationDecision(
             reason="integration_allocation",
             allocation_target=AllocationTarget(weights={
@@ -131,22 +130,14 @@ def integration_repo(integration_db_path: Path) -> Iterator[SQLiteRepository]:
 
 @pytest.fixture
 def persistence_context() -> PersistenceReconstructionContext:
-    return create_persistence_context()
+    return make_persistence_context(_make_dataset(500, start_year=2000))
 
 
 @pytest.fixture
 def persistence_context_with_dataset(
     sample_dataset: Dataset,
 ) -> PersistenceReconstructionContext:
-    resolver = DefaultDatasetResolver(
-        datasets={sample_dataset.version: sample_dataset}
-    )
-    ctx = create_persistence_context()
-    return PersistenceReconstructionContext(
-        dataset_resolver=resolver,
-        policy_codecs=ctx.policy_codecs,
-        simulation_result_codec=ctx.simulation_result_codec,
-    )
+    return make_persistence_context(sample_dataset)
 
 
 # ---------------------------------------------------------------------------

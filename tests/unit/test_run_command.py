@@ -6,19 +6,20 @@ import os
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
 from fbf.core.domain.model.money import Currency, Money
 from fbf.core.execution.pipeline.simulation import SimulationResult
 from fbf.core.execution.result import ResearchExecutionResult
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
 from fbf.core.study.plan import ResearchPlan
 
 from fbf.cli.commands import COMMANDS
 from fbf.cli.commands.run_command import RunCommand, _resolve_workers_arg
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import patch_cli_dataset
 
 # ---------------------------------------------------------------------------
 # Test dataset factory
@@ -26,10 +27,11 @@ from fbf.cli.main import main
 
 
 def _make_snapshot(d: date) -> MarketSnapshot:
-    asset = AssetClass(id="acwi", name="ACWI", description="Global equities")
+    equity = AssetClass(id="equity", name="", description="")
+    bond = AssetClass(id="bond", name="", description="")
     return MarketSnapshot(
         date=d,
-        index_levels={asset: Decimal("100.00")},
+        index_levels={equity: Decimal("100.00"), bond: Decimal("100.00")},
         inflation=Decimal("0.00"),
         inflation_cumulative=Decimal("0.00"),
         is_ath=True,
@@ -48,7 +50,7 @@ def _make_dataset(num_months: int, start_year: int = 1871) -> Dataset:
         if month > 12:
             month = 1
             year += 1
-    return Dataset(snapshots=snapshots, frequency="monthly", version="1.0")
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 # ---------------------------------------------------------------------------
@@ -126,11 +128,10 @@ withdrawal_policy:
 
 
 @pytest.fixture
-def mock_dataset(monkeypatch: pytest.MonkeyPatch) -> None:
-    def mock_resolve(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-        return _make_dataset(500)
-
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve)
+def mock_dataset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(500))
 
 
 # ---------------------------------------------------------------------------
@@ -217,10 +218,7 @@ class TestRunCommand:
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        def mock_resolve(self: DefaultDatasetResolver, identifier: str) -> Dataset:
-            return _make_dataset(5)
-
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", mock_resolve)
+        patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(5))
 
         yaml_content = """\
 metadata:
@@ -446,6 +444,7 @@ def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> Research
                 max_drawdown=0.0,
                 success=True,
                 failure_month=None,
+                failure_state=None,
                 months_simulated=360,
                 execution_time_seconds=0.01,
             ),
@@ -519,25 +518,27 @@ class TestExecutionModeSelection:
     def _capture_reference(
         self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object]
     ) -> None:
-        """Patch the slice-dispatch call site used by ``execute_reference``.
+        """Capture the public dispatch used by the default/``--reference`` path.
 
-        ``reference`` binds ``parallel_execute`` at import time, so
-        patching the executor module's attribute does not intercept the slice
-        dispatch.  Patch the module-local name instead.
+        The CLI delegates strategy selection to ``execute_study_plan`` with
+        ``ExecutionStrategy.AUTO``; Reference is the default strategy.
         """
-        import fbf.core.execution.strategies.reference as ref
+        import fbf.core.execution as execution
+        from fbf.core.execution import ExecutionOptions
 
-        def fake_slice_parallel(
-            plan: ResearchPlan,
-            max_workers: int,
-            simulation_executor: object = None,
+        def fake_execute_study_plan(
+            built: Any,
+            *,
+            options: ExecutionOptions | None = None,
             **kwargs: object,
         ) -> ResearchExecutionResult:
-            capture["executor"] = simulation_executor
-            capture["workers"] = max_workers
+            assert options is not None
+            capture["strategy"] = options.strategy
+            capture["workers"] = options.workers
+            plan = built.plan
             return _make_fake_executor_result(plan, **kwargs)
 
-        monkeypatch.setattr(ref, "parallel_execute", fake_slice_parallel)
+        monkeypatch.setattr(execution, "execute_study_plan", fake_execute_study_plan)
 
     def test_default_single_horizon_plan_uses_reference_executor(
         self,
@@ -549,16 +550,14 @@ class TestExecutionModeSelection:
         the Reference executor: Reference is the sole reference
         strategy, so non-derivable plans run through the same dispatch (each
         unit evaluated through the canonical engine inside the executor)."""
-        from fbf.core.execution.strategies.reference import (
-            ReferenceSimulationExecutor,
-        )
+        from fbf.core.execution import ExecutionStrategy
 
         capture: dict[str, object] = {}
         self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_SINGLE_UNIT_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
+        assert capture["strategy"] is ExecutionStrategy.AUTO
 
     def test_default_derivable_grid_uses_reference_executor(
         self,
@@ -568,16 +567,14 @@ class TestExecutionModeSelection:
     ) -> None:
         """A multi-horizon grid without any flag routes through the Reference
         executor by default (it benefits from horizon derivation)."""
-        from fbf.core.execution.strategies.reference import (
-            ReferenceSimulationExecutor,
-        )
+        from fbf.core.execution import ExecutionStrategy
 
         capture: dict[str, object] = {}
         self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "grid.yaml", _VALID_GRID_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
+        assert capture["strategy"] is ExecutionStrategy.AUTO
 
     def test_reference_uses_reference_executor(
         self,
@@ -586,16 +583,14 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """--reference selects ReferenceSimulationExecutor."""
-        from fbf.core.execution.strategies.reference import (
-            ReferenceSimulationExecutor,
-        )
+        from fbf.core.execution import ExecutionStrategy
 
         capture: dict[str, object] = {}
         self._capture_reference(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", "--reference", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
+        assert capture["strategy"] is ExecutionStrategy.AUTO
 
     def test_fast_path_remains_separate_opt_in(
         self,
@@ -636,9 +631,7 @@ class TestExecutionModeSelection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """With --workers N, slice dispatch passes the Reference executor + N."""
-        from fbf.core.execution.strategies.reference import (
-            ReferenceSimulationExecutor,
-        )
+        from fbf.core.execution import ExecutionStrategy
 
         capture: dict[str, object] = {}
         self._capture_reference(monkeypatch, capture)
@@ -654,7 +647,7 @@ class TestExecutionModeSelection:
             ]
         )
         assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], ReferenceSimulationExecutor)
+        assert capture["strategy"] is ExecutionStrategy.AUTO
         assert capture["workers"] == 3
 
     def test_reference_reports_coverage(
@@ -755,7 +748,6 @@ class TestPersistenceControls:
         repo_cls = unittest.mock.Mock()
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
         monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
-        monkeypatch.setattr(fp, "sequential_execute", _make_fake_executor_result)
         monkeypatch.setattr(
             fp,
             "select_validation_units",
@@ -765,6 +757,11 @@ class TestPersistenceControls:
             fp,
             "evaluate_closed_form",
             lambda ctx: _make_fake_simulation_result(),
+        )
+        monkeypatch.setattr(
+            fp,
+            "_evaluate_workbook_scr_path",
+            lambda ctx: (Decimal("0"), True, Decimal("1000000"), None),
         )
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)

@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fbf.core import load_canonical_dataset
 from fbf.core.domain import Currency, Money
+from fbf.core.execution import ExecutionStrategy
 from fbf.core.persistence import (
     DuplicateStudyError,
     ExperimentIdentity,
@@ -18,21 +20,18 @@ from fbf.core.persistence import (
     SQLiteRepository,
     create_persistence_context,
 )
-from fbf.core.datasets import load_canonical_dataset
-from fbf.core.application import run_study
-from fbf.core.execution import ExecutionBackend, ExecutionStrategy
+from fbf.core.research.part3_pipeline import execute_part3_pipeline
+from fbf.core.research.part3_planner import (
+    Part3PlannerConfig,
+    load_manifest,
+    materialize_part3_plan,
+)
 from fbf.core.study import (
     OmyStudyConfiguration,
     StudyConfiguration,
     build_omy_study_plan,
     build_study_plan,
     load_yaml,
-)
-from fbf.core.research.part3_pipeline import execute_part3_pipeline
-from fbf.core.research.part3_planner import (
-    Part3PlannerConfig,
-    load_manifest,
-    materialize_part3_plan,
 )
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
@@ -316,7 +315,9 @@ class RunCommand(BaseCommand):
                     contribution_amount=Money(study_config.omy_contribution_amount, Currency.EUR),
                     equity_weight=study_config.omy_equity_weight,
                     bond_weight=study_config.omy_bond_weight,
-                    original_initial_wealth=Money(study_config.omy_original_initial_wealth, Currency.EUR),
+                    original_initial_wealth=Money(
+                        study_config.omy_original_initial_wealth, Currency.EUR
+                    ),
                     fv_target_fraction=study_config.final_value_target_values[0]
                     if study_config.final_value_target_values
                     else Decimal("0"),
@@ -341,13 +342,15 @@ class RunCommand(BaseCommand):
                 manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
                 manifest = load_manifest(manifest_path)
                 trajectory = load_canonical_dataset(manifest_path.parent)
-                part3_plan = materialize_part3_plan(manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH)
+                part3_plan = materialize_part3_plan(
+                    manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH
+                )
                 built = part3_plan
             else:
                 built = build_study_plan(
                     study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
                 )
-        except (ValueError, TypeError, RepositoryError) as exc:
+        except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}")
             return ExitCode.VALIDATION_ERROR
 
@@ -492,12 +495,8 @@ class RunCommand(BaseCommand):
             manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
             manifest = load_manifest(manifest_path)
             trajectory = load_canonical_dataset(manifest_path.parent)
-            part3_plan = materialize_part3_plan(manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH)
-            
-            exec_options = ExecutionOptions(
-                strategy=ExecutionStrategy.AUTO if args.fast_path else ExecutionStrategy.SEQUENTIAL,
-                workers=workers,
-                summary_only=args.summary_only,
+            part3_plan = materialize_part3_plan(
+                manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH
             )
             try:
                 part3_result = execute_part3_pipeline(part3_plan, exec_options)
@@ -598,7 +597,6 @@ class RunCommand(BaseCommand):
             # Use execute_study_plan with AUTO backend selection.
             from fbf.core.execution import (
                 ExecutionOptions,
-                ExecutionStrategy,
                 execute_study_plan,
             )
 

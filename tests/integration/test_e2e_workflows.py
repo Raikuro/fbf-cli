@@ -25,8 +25,10 @@ import pytest
 from fbf.core.domain.model.asset import AssetClass
 from fbf.core.domain.model.dataset import Dataset
 from fbf.core.domain.model.market_snapshot import MarketSnapshot
-from fbf.core.persistence.studies.sqlite import create_persistence_context
-from fbf.core.persistence.studies.sqlite.codecs import DefaultDatasetResolver
+from fbf.core.persistence.studies.sqlite import (
+    CanonicalDatasetLoader,
+    create_persistence_context,
+)
 from fbf.core.persistence.studies.sqlite.sqlite_repository import (
     ExperimentIdentity,
     PersistenceReconstructionContext,
@@ -35,6 +37,8 @@ from fbf.core.persistence.studies.sqlite.sqlite_repository import (
 
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from tests.fixtures.cli_harness import inject_data_dir, patch_cli_dataset
+from tests.fixtures.core_factories import make_persistence_context
 
 from .helpers import (
     create_study_yaml,
@@ -47,7 +51,8 @@ from .helpers import (
 # Constants – keep execution light (15-month dataset, 1-year horizon)
 # ---------------------------------------------------------------------------
 
-_E2E_ASSET = AssetClass(id="acwi", name="ACWI", description="Global equities")
+_E2E_ASSET = AssetClass(id="equity", name="", description="")
+_E2E_BOND = AssetClass(id="bond", name="", description="")
 _E2E_DATASET_ID = "E2E_TEST_v1"
 _E2E_HORIZON_YEARS = 1
 _E2E_DATASET_MONTHS = 15
@@ -67,7 +72,10 @@ def _make_e2e_dataset() -> Dataset:
         snapshots.append(
             MarketSnapshot(
                 date=date(year, month, 1),
-                index_levels={_E2E_ASSET: Decimal("100.00")},
+                index_levels={
+                    _E2E_ASSET: Decimal("100.00"),
+                    _E2E_BOND: Decimal("100.00"),
+                },
                 inflation=Decimal("0.00"),
                 inflation_cumulative=Decimal("0.00"),
                 is_ath=True,
@@ -75,7 +83,7 @@ def _make_e2e_dataset() -> Dataset:
                 running_ath=Decimal("100.00"),
             )
         )
-    return Dataset(snapshots=snapshots, frequency="monthly", version=_E2E_DATASET_ID)
+    return Dataset(snapshots=snapshots, frequency="monthly")
 
 
 def _e2e_study_yaml(path: Path, **overrides: Any) -> Path:
@@ -99,8 +107,10 @@ def e2e_dataset() -> Dataset:
 
 
 @pytest.fixture
-def mock_resolver(e2e_dataset: Dataset, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: e2e_dataset)
+def mock_resolver(
+    e2e_dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_cli_dataset(monkeypatch, tmp_path, e2e_dataset)
 
 
 @pytest.fixture
@@ -115,10 +125,9 @@ def e2e_repo(e2e_db: Path) -> SQLiteRepository:
 
 @pytest.fixture
 def e2e_context(
-    e2e_dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+    e2e_dataset: Dataset,
 ) -> PersistenceReconstructionContext:
-    monkeypatch.setattr(DefaultDatasetResolver, "resolve", lambda self, i: e2e_dataset)
-    return create_persistence_context()
+    return make_persistence_context(e2e_dataset)
 
 
 @pytest.fixture
@@ -160,7 +169,17 @@ def seeded_db(
 
 
 @pytest.fixture
-def cli_setup(mock_resolver: None, persist_paths: None) -> None: ...
+def cli_setup(
+    mock_resolver: None,
+    persist_paths: None,
+    e2e_context: PersistenceReconstructionContext,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for module in ("run_command", "compare_command", "optimize_command"):
+        monkeypatch.setattr(
+            f"fbf.cli.commands.{module}.create_persistence_context",
+            lambda _data_dir: e2e_context,
+        )
 
 
 # ===================================================================
@@ -564,10 +583,11 @@ class TestErrorPathValidation:
     ) -> None:
         from fbf.core.persistence.studies.sqlite.errors import StudyNotFoundError
 
-        def _fail(self: Any, identifier: str) -> Dataset:
-            raise StudyNotFoundError(f"Dataset not found: '{identifier}'")
+        def _fail(_data_dir: Path) -> Dataset:
+            raise StudyNotFoundError("Dataset not found")
 
-        monkeypatch.setattr(DefaultDatasetResolver, "resolve", _fail)
+        inject_data_dir(monkeypatch, tmp_path)
+        monkeypatch.setattr("fbf.core.study.builder.load_canonical_dataset", _fail)
         study = _e2e_study_yaml(tmp_path / "unresolvable.yaml")
         rc = main(["validate", str(study)])
         assert rc == ExitCode.VALIDATION_ERROR
@@ -698,14 +718,14 @@ class TestRegressionCoverage:
         assert integration_repo.db_path is not None
         assert len(e2e_dataset.snapshots) == _E2E_DATASET_MONTHS
 
-    def test_default_dataset_resolver_contract(self) -> None:
-        resolver = DefaultDatasetResolver()
-        assert hasattr(resolver, "resolve")
-        assert callable(resolver.resolve)
+    def test_canonical_dataset_loader_contract(self, tmp_path: Path) -> None:
+        loader = CanonicalDatasetLoader(str(tmp_path))
+        assert hasattr(loader, "load")
+        assert callable(loader.load)
 
-    def test_create_persistence_context_contract(self) -> None:
-        ctx = create_persistence_context()
-        assert ctx.dataset_resolver is not None
+    def test_create_persistence_context_contract(self, tmp_path: Path) -> None:
+        ctx = create_persistence_context(str(tmp_path))
+        assert ctx.dataset_loader is not None
         assert ctx.policy_codecs is not None
         assert ctx.simulation_result_codec is not None
 
