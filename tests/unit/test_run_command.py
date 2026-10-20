@@ -811,24 +811,76 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference as ref
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        attempt = unittest.mock.Mock()
+        attempt.result_id = "res-1"
+        attempt.attempt_id = "att-1"
 
         repo_cls = unittest.mock.Mock()
         repo = unittest.mock.Mock()
         repo.save_experiment.return_value = "exp-1"
         repo.save_plan.return_value = "plan-1"
-        repo.save_execution_result.return_value = "res-1"
+        repo.begin_execution.return_value = attempt
+        repo.append_execution_slice.return_value = attempt
         repo_cls.return_value = repo
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", str(study_file)])
+        rc = main(["run", "--workers", "1", str(study_file)])
         assert rc == ExitCode.SUCCESS
         repo_cls.assert_called_once()
         repo.save_experiment.assert_called_once()
         repo.save_plan.assert_called_once()
-        repo.save_execution_result.assert_called_once()
+        repo.begin_execution.assert_called_once()
+        repo.append_execution_slice.assert_called_once()
+        repo.complete_execution.assert_called_once()
+        repo.save_execution_result.assert_not_called()
+
+    def test_persist_requests_timeline_materialization(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Persisted runs must request full timelines from the iterator."""
+        import unittest.mock
+
+        import fbf.core.execution as execution
+        from fbf.core.execution import ExecutionSlice
+
+        attempt = unittest.mock.Mock()
+        attempt.result_id = "res-1"
+        attempt.attempt_id = "att-1"
+
+        repo = unittest.mock.Mock()
+        repo.save_experiment.return_value = "exp-1"
+        repo.save_plan.return_value = "plan-1"
+        repo.begin_execution.return_value = attempt
+        repo.append_execution_slice.return_value = attempt
+        repo_cls = unittest.mock.Mock(return_value=repo)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
+
+        captured: dict[str, object] = {}
+
+        def fake_iter(built: Any, *, options: Any = None, **kwargs: Any) -> Any:
+            assert options is not None
+            captured["materialize_timeline"] = options.materialize_timeline
+            captured["summary_only"] = options.summary_only
+            plan = built.plan
+            yield ExecutionSlice(
+                start_index=0,
+                result=_make_fake_executor_result(plan, **kwargs),
+            )
+
+        monkeypatch.setattr(execution, "iter_execute_study_plan", fake_iter)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
+        rc = main(["run", "--workers", "1", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        assert captured["materialize_timeline"] is True
+        assert captured["summary_only"] is False
 
     def test_duplicate_study_emits_note_not_persistence_warning(
         self,
@@ -841,7 +893,7 @@ class TestPersistenceControls:
         ``Persistence failed`` warning, and still exits SUCCESS."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference as ref
+        import fbf.core.execution.strategies.parallel_executor as pe
         from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError
 
         repo = unittest.mock.Mock()
@@ -850,16 +902,140 @@ class TestPersistenceControls:
         )
         repo_cls = unittest.mock.Mock(return_value=repo)
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", str(study_file)])
+        rc = main(["run", "--workers", "1", str(study_file)])
         assert rc == ExitCode.SUCCESS
         captured = capsys.readouterr()
         assert "WARNING: Persistence failed" not in captured.out + captured.err
         assert "Experiment already exists with this name/revision" in (
             captured.out + captured.err
         )
+        repo.begin_execution.assert_not_called()
+
+    def test_persist_appends_multiple_slices_in_order(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A plan larger than the slice target appends contiguous slices."""
+        import unittest.mock
+
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(1200))
+
+        attempt = unittest.mock.Mock()
+        attempt.result_id = "res-1"
+        attempt.attempt_id = "att-1"
+
+        repo = unittest.mock.Mock()
+        repo.save_experiment.return_value = "exp-1"
+        repo.save_plan.return_value = "plan-1"
+        repo.begin_execution.return_value = attempt
+        repo.append_execution_slice.return_value = attempt
+        repo_cls = unittest.mock.Mock(return_value=repo)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr(pe, "parallel_execute", _make_fake_executor_result)
+
+        yaml_content = """\
+metadata:
+  name: "Test Slice Study"
+  version: "1.0"
+dataset:
+  identifier: "TEST_DATASET"
+cohorts:
+  horizon_years: [5]
+allocation_policy:
+  type: "ConstantAllocationPolicy"
+  equity_allocation: [0.50, 0.75]
+withdrawal_policy:
+  type: "ConstantWithdrawalPolicy"
+  withdrawal_rate: [0.04]
+"""
+        study_file = _write_yaml(tmp_path / "study.yaml", yaml_content)
+        rc = main(["run", "--workers", "2", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        calls = repo.append_execution_slice.call_args_list
+        assert len(calls) >= 2
+        starts = [call.args[2] for call in calls]
+        lengths = [len(call.args[3]) for call in calls]
+        expected_starts = []
+        offset = 0
+        for length in lengths:
+            expected_starts.append(offset)
+            offset += length
+        assert starts == expected_starts
+        assert len(starts) == len(set(starts))
+        assert offset == repo.begin_execution.call_args.args[1]
+        repo.complete_execution.assert_called_once()
+
+    def test_streaming_append_failure_warns_and_keeps_result(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """An append failure is reported but does not discard the execution."""
+        import unittest.mock
+
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        attempt = unittest.mock.Mock()
+        attempt.result_id = "res-1"
+        attempt.attempt_id = "att-1"
+
+        repo = unittest.mock.Mock()
+        repo.save_experiment.return_value = "exp-1"
+        repo.save_plan.return_value = "plan-1"
+        repo.begin_execution.return_value = attempt
+        repo.append_execution_slice.side_effect = RuntimeError("disk full")
+        repo_cls = unittest.mock.Mock(return_value=repo)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
+        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
+        rc = main(["run", "--workers", "1", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        out = capsys.readouterr().out
+        assert "WARNING: Persistence failed" in out
+        repo.fail_execution.assert_called_once()
+        repo.complete_execution.assert_not_called()
+
+    def test_streaming_execution_failure_marks_attempt_failed(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed execution transitions the in-flight attempt to failed."""
+        import unittest.mock
+
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        attempt = unittest.mock.Mock()
+        attempt.result_id = "res-1"
+        attempt.attempt_id = "att-1"
+
+        repo = unittest.mock.Mock()
+        repo.save_experiment.return_value = "exp-1"
+        repo.save_plan.return_value = "plan-1"
+        repo.begin_execution.return_value = attempt
+        repo_cls = unittest.mock.Mock(return_value=repo)
+        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
+
+        def _boom(plan: ResearchPlan, **kwargs: object) -> ResearchExecutionResult:
+            raise RuntimeError("engine exploded")
+
+        monkeypatch.setattr(pe, "sequential_execute", _boom)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
+        rc = main(["run", "--workers", "1", str(study_file)])
+        assert rc == ExitCode.ERROR
+        repo.fail_execution.assert_called_once()
+        repo.complete_execution.assert_not_called()
 
     def test_progress_display_silent_on_non_tty(self) -> None:
         import io

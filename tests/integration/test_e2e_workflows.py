@@ -210,7 +210,12 @@ class TestCompleteStudyLifecycle:
         assert "Total Units:" in out
 
     def test_run_execute_success(
-        self, tmp_path: Path, cli_setup: None, capsys: pytest.CaptureFixture[str]
+        self,
+        tmp_path: Path,
+        cli_setup: None,
+        e2e_db: Path,
+        e2e_context: PersistenceReconstructionContext,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         import fbf.core.execution.strategies.parallel_executor as _pe
 
@@ -225,7 +230,7 @@ class TestCompleteStudyLifecycle:
         monkeypatch = pytest.MonkeyPatch()
         monkeypatch.setattr(_pe, "sequential_execute", _mock_execute)
         try:
-            rc = main(["run", str(study)])
+            rc = main(["run", "--workers", "1", str(study)])
         finally:
             monkeypatch.undo()
 
@@ -233,6 +238,16 @@ class TestCompleteStudyLifecycle:
         out = capsys.readouterr().out
         assert "Execution Complete" in out
         assert len(captured_plans) == 1
+
+        repo = SQLiteRepository(str(e2e_db))
+        experiment_id = repo.find_experiment_by_name(_E2E_STUDY_NAME)
+        assert experiment_id is not None
+        plan_id = repo.find_plan_by_experiment(experiment_id)
+        assert plan_id is not None
+        result_id = repo.find_result_by_plan(plan_id)
+        assert result_id is not None
+        loaded = repo.load_execution_result(plan_id, e2e_context)
+        assert len(loaded.results) == 3
 
     def test_list_shows_seeded_study(
         self, seeded_db: _SeededDb, cli_setup: None, capsys: pytest.CaptureFixture[str]
@@ -386,6 +401,107 @@ class TestPersistenceRoundTrip:
         names = {e["name"] for e in experiments}
         assert "E2E List A" in names
         assert "E2E List B" in names
+
+
+class TestStreamingPersistenceFailures:
+    """Persistence failures never produce a completed execution record."""
+
+    def test_append_failure_leaves_attempt_failed_not_completed(
+        self,
+        tmp_path: Path,
+        cli_setup: None,
+        e2e_db: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        captured: dict[str, Any] = {}
+        original_begin = SQLiteRepository.begin_execution
+
+        def capture_begin(
+            self: SQLiteRepository,
+            plan_id: str,
+            expected_units: int,
+            context: PersistenceReconstructionContext,
+        ) -> Any:
+            attempt = original_begin(self, plan_id, expected_units, context)
+            captured["attempt"] = attempt
+            captured["plan_id"] = plan_id
+            return attempt
+
+        def fail_save(
+            self: SQLiteRepository, *args: Any, **kwargs: Any
+        ) -> None:
+            raise RuntimeError("injected append failure")
+
+        def fake_execute(plan: Any, **kwargs: Any) -> Any:
+            return make_execution_result(plan)
+
+        monkeypatch.setattr(SQLiteRepository, "begin_execution", capture_begin)
+        monkeypatch.setattr(SQLiteRepository, "_save_simulation_result", fail_save)
+        monkeypatch.setattr(pe, "sequential_execute", fake_execute)
+
+        study = _e2e_study_yaml(tmp_path / "append-failure.yaml")
+        rc = main(["run", "--workers", "1", str(study)])
+        assert rc == ExitCode.SUCCESS
+        assert "WARNING: Persistence failed" in capsys.readouterr().out
+
+        attempt = captured["attempt"]
+        repo = SQLiteRepository(str(e2e_db))
+        stored = repo.get_execution_attempt(attempt.result_id)
+        assert stored is not None
+        assert stored.status == "failed"
+        assert repo.find_result_by_plan(captured["plan_id"]) is None
+
+    def test_completion_failure_leaves_attempt_failed_not_completed(
+        self,
+        tmp_path: Path,
+        cli_setup: None,
+        e2e_db: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import fbf.core.execution.strategies.parallel_executor as pe
+
+        captured: dict[str, Any] = {}
+        original_begin = SQLiteRepository.begin_execution
+
+        def capture_begin(
+            self: SQLiteRepository,
+            plan_id: str,
+            expected_units: int,
+            context: PersistenceReconstructionContext,
+        ) -> Any:
+            attempt = original_begin(self, plan_id, expected_units, context)
+            captured["attempt"] = attempt
+            captured["plan_id"] = plan_id
+            return attempt
+
+        def fail_complete(
+            self: SQLiteRepository, *args: Any, **kwargs: Any
+        ) -> None:
+            raise RuntimeError("injected completion failure")
+
+        def fake_execute(plan: Any, **kwargs: Any) -> Any:
+            return make_execution_result(plan)
+
+        monkeypatch.setattr(SQLiteRepository, "begin_execution", capture_begin)
+        monkeypatch.setattr(SQLiteRepository, "complete_execution", fail_complete)
+        monkeypatch.setattr(pe, "sequential_execute", fake_execute)
+
+        study = _e2e_study_yaml(tmp_path / "completion-failure.yaml")
+        rc = main(["run", "--workers", "1", str(study)])
+        assert rc == ExitCode.SUCCESS
+        assert "WARNING: Persistence failed" in capsys.readouterr().out
+
+        attempt = captured["attempt"]
+        repo = SQLiteRepository(str(e2e_db))
+        stored = repo.get_execution_attempt(attempt.result_id)
+        assert stored is not None
+        assert stored.status == "failed"
+        assert stored.completed_units == stored.expected_units
+        assert repo.find_result_by_plan(captured["plan_id"]) is None
 
 
 # ===================================================================

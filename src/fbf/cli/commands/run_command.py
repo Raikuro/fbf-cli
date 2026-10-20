@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import time
 from decimal import Decimal
@@ -53,6 +54,12 @@ _GRID_CELL_PARAMETER_ORDER = ("equity_allocation", "withdrawal_rate", "horizon_y
 # from the LIVE ETA, which is computed from observed throughput as units
 # actually complete (see cli.progress.ProgressDisplay).
 _DRY_RUN_SECONDS_PER_UNIT = 0.05
+
+
+def _mark_persistence_failed(repo: SQLiteRepository, attempt: Any, error: str) -> None:
+    """Best-effort transition of an in-flight attempt to ``failed``."""
+    with contextlib.suppress(Exception):
+        repo.fail_execution(attempt.result_id, attempt.attempt_id, error)
 
 
 def _format_duration(seconds: float) -> str:
@@ -447,6 +454,11 @@ class RunCommand(BaseCommand):
         progress = ProgressDisplay(total_units)
         start_time = time.perf_counter()
 
+        persistence_note: str | None = None
+        persistence_warning: str | None = None
+        streamed_success_count: int | None = None
+        research_result: Any = None
+
         # Detect Part 3 for execution path
         is_part3 = (
             study_config.allocation_policy_type == "ConstantAllocationPolicy"
@@ -594,55 +606,126 @@ class RunCommand(BaseCommand):
                 )
         else:
             # Default execution path (no --fast-path, no --reference, non-Part3):
-            # Use execute_study_plan with AUTO backend selection.
+            # auto-select the backend.  With --persist-study the plan is streamed
+            # in cohort-aligned slices and each slice is appended as it completes;
+            # otherwise the whole plan is executed in one call.
             from fbf.core.execution import (
                 ExecutionOptions,
                 execute_study_plan,
+                iter_execute_study_plan,
             )
 
             exec_options = ExecutionOptions(
                 strategy=ExecutionStrategy.AUTO,
                 workers=workers,
                 summary_only=args.summary_only,
+                materialize_timeline=args.persist_study,
             )
-            try:
-                research_result = execute_study_plan(built, options=exec_options)
-            except Exception as exc:
-                progress.finish()
-                elapsed = time.perf_counter() - start_time
-                print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
-                return ExitCode.ERROR
+
+            persistence_repo = None
+            persistence_context = None
+            persistence_attempt = None
+            if args.persist_study:
+                try:
+                    db_path = Path(_DEFAULT_DB_PATH).expanduser()
+                    db_path.parent.mkdir(parents=True, exist_ok=True)
+                    repo = SQLiteRepository(str(db_path))
+                    ctx = create_persistence_context(context.data_dir)
+                    identity = ExperimentIdentity(
+                        name=experiment_def.name, revision=study_config.version or "1.0"
+                    )
+                    experiment_id = repo.save_experiment(identity, experiment_def, ctx)
+                    plan_id = repo.save_plan(plan, experiment_id, ctx)
+                    attempt = repo.begin_execution(plan_id, total_units, ctx)
+                except DuplicateStudyError:
+                    persistence_note = (
+                        "NOTE: Experiment already exists with this name/revision; "
+                        "results were not persisted (existing study retained)."
+                    )
+                except Exception as exc:
+                    persistence_warning = str(exc)
+                else:
+                    persistence_repo = repo
+                    persistence_context = ctx
+                    persistence_attempt = attempt
+
+            if args.persist_study:
+                streamed_success_count = 0
+                try:
+                    for chunk in iter_execute_study_plan(built, options=exec_options):
+                        if (
+                            persistence_repo is not None
+                            and persistence_context is not None
+                            and persistence_attempt is not None
+                        ):
+                            try:
+                                persistence_attempt = persistence_repo.append_execution_slice(
+                                    persistence_attempt.result_id,
+                                    persistence_attempt.attempt_id,
+                                    chunk.start_index,
+                                    chunk.result.results,
+                                    persistence_context,
+                                )
+                            except Exception as exc:
+                                _mark_persistence_failed(
+                                    persistence_repo, persistence_attempt, str(exc)
+                                )
+                                persistence_warning = str(exc)
+                                persistence_repo = None
+                                persistence_context = None
+                                persistence_attempt = None
+                        streamed_success_count += sum(
+                            1 for r in chunk.result.results if r.statistics.success
+                        )
+                        del chunk
+                    if (
+                        persistence_repo is not None
+                        and persistence_context is not None
+                        and persistence_attempt is not None
+                    ):
+                        try:
+                            persistence_repo.complete_execution(
+                                persistence_attempt.result_id,
+                                persistence_attempt.attempt_id,
+                                time.perf_counter() - start_time,
+                            )
+                        except Exception as exc:
+                            _mark_persistence_failed(
+                                persistence_repo, persistence_attempt, str(exc)
+                            )
+                            persistence_warning = str(exc)
+                except Exception as exc:
+                    if persistence_repo is not None and persistence_attempt is not None:
+                        _mark_persistence_failed(persistence_repo, persistence_attempt, str(exc))
+                    progress.finish()
+                    elapsed = time.perf_counter() - start_time
+                    print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
+                    return ExitCode.ERROR
+            else:
+                try:
+                    research_result = execute_study_plan(built, options=exec_options)
+                except Exception as exc:
+                    progress.finish()
+                    elapsed = time.perf_counter() - start_time
+                    print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
+                    return ExitCode.ERROR
 
 
         progress.finish()
         elapsed = time.perf_counter() - start_time
 
-        # --- 12. Persist results (skipped entirely when --no-persist) ---------
-        if args.persist_study:
-            try:
-                db_path = Path(_DEFAULT_DB_PATH).expanduser()
-                db_path.parent.mkdir(parents=True, exist_ok=True)
-                repo = SQLiteRepository(str(db_path))
-                persistence_context = create_persistence_context(context.data_dir)
-
-                identity = ExperimentIdentity(
-                    name=experiment_def.name, revision=study_config.version or "1.0"
-                )
-
-                experiment_id = repo.save_experiment(identity, experiment_def, persistence_context)
-                plan_id = repo.save_plan(plan, experiment_id, persistence_context)
-                repo.save_execution_result(plan_id, research_result, persistence_context, elapsed)
-            except DuplicateStudyError:
-                print(
-                    "NOTE: Experiment already exists with this name/revision; "
-                    "results were not persisted (existing study retained)."
-                )
-            except Exception as exc:
-                print(f"WARNING: Persistence failed (execution completed): {exc}")
+        if persistence_note is not None:
+            print(persistence_note)
+        if persistence_warning is not None:
+            print(f"WARNING: Persistence failed (execution completed): {persistence_warning}")
 
         # --- 13. Print completion summary ------------------------------------
-        sim_results = research_result.results
-        success_count = sum(1 for r in sim_results if r.statistics.success)
+        if streamed_success_count is not None:
+            sim_results = ()
+            success_count = streamed_success_count
+        else:
+            sim_results = research_result.results
+            success_count = sum(1 for r in sim_results if r.statistics.success)
         failure_count = total_units - success_count
 
         print("\u2501" * 47)
