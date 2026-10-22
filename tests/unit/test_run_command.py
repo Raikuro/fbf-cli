@@ -477,52 +477,17 @@ def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> Research
 
 
 class TestExecutionModeSelection:
-    """The CLI selects an exact execution mode explicitly and rejects
-    incompatible combinations rather than silently picking one.
+    """The CLI has a single execution engine: the FAST (Numba) backend.
 
-    Reference is the sole reference execution strategy: the default
-    (no flag) and ``--reference`` both route through the Reference
-    executor for every plan, derivable or not.  ``--fast-path`` is a
-    separate opt-in."""
+    Every ``run`` dispatches through ``execute_study_plan`` with an explicit
+    ``ExecutionBackend.FAST`` and ``ExecutionStrategy.AUTO``; the removed
+    execution-mode flags (``--reference``, ``--fast-path``, ``--validate``)
+    are no longer accepted."""
 
-    def _capture(
-        self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object], parallel: bool
-    ) -> None:
-        import fbf.core.execution.strategies.parallel_executor as pe
-
-        if parallel:
-
-            def fake_parallel(
-                plan: ResearchPlan,
-                max_workers: int,
-                simulation_executor: object = None,
-                **kwargs: object,
-            ) -> ResearchExecutionResult:
-                capture["executor"] = simulation_executor
-                capture["workers"] = max_workers
-                return _make_fake_executor_result(plan, **kwargs)
-
-            monkeypatch.setattr(pe, "parallel_execute", fake_parallel)
-        else:
-
-            def fake_sequential(
-                plan: ResearchPlan,
-                simulation_executor: object = None,
-                **kwargs: object,
-            ) -> ResearchExecutionResult:
-                capture["executor"] = simulation_executor
-                return _make_fake_executor_result(plan, **kwargs)
-
-            monkeypatch.setattr(pe, "sequential_execute", fake_sequential)
-
-    def _capture_reference(
+    def _capture_execution(
         self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object]
     ) -> None:
-        """Capture the public dispatch used by the default/``--reference`` path.
-
-        The CLI delegates strategy selection to ``execute_study_plan`` with
-        ``ExecutionStrategy.AUTO``; Reference is the default strategy.
-        """
+        """Capture the public dispatch used by the ``run`` command."""
         import fbf.core.execution as execution
         from fbf.core.execution import ExecutionOptions
 
@@ -533,6 +498,7 @@ class TestExecutionModeSelection:
             **kwargs: object,
         ) -> ResearchExecutionResult:
             assert options is not None
+            capture["backend"] = options.backend
             capture["strategy"] = options.strategy
             capture["workers"] = options.workers
             plan = built.plan
@@ -540,135 +506,109 @@ class TestExecutionModeSelection:
 
         monkeypatch.setattr(execution, "execute_study_plan", fake_execute_study_plan)
 
-    def test_default_single_horizon_plan_uses_reference_executor(
+    def test_default_single_horizon_plan_uses_fast_backend(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A single-config, single-horizon plan without any flag routes through
-        the Reference executor: Reference is the sole reference
-        strategy, so non-derivable plans run through the same dispatch (each
-        unit evaluated through the canonical engine inside the executor)."""
-        from fbf.core.execution import ExecutionStrategy
+        """A single-config, single-horizon plan routes through the FAST backend."""
+        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
 
         capture: dict[str, object] = {}
-        self._capture_reference(monkeypatch, capture)
+        self._capture_execution(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_SINGLE_UNIT_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
+        assert capture["backend"] is ExecutionBackend.FAST
         assert capture["strategy"] is ExecutionStrategy.AUTO
 
-    def test_default_derivable_grid_uses_reference_executor(
+    def test_default_derivable_grid_uses_fast_backend(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A multi-horizon grid without any flag routes through the Reference
-        executor by default (it benefits from horizon derivation)."""
-        from fbf.core.execution import ExecutionStrategy
+        """A multi-horizon grid routes through the FAST backend."""
+        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
 
         capture: dict[str, object] = {}
-        self._capture_reference(monkeypatch, capture)
+        self._capture_execution(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "grid.yaml", _VALID_GRID_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
+        assert capture["backend"] is ExecutionBackend.FAST
         assert capture["strategy"] is ExecutionStrategy.AUTO
 
-    def test_reference_uses_reference_executor(
+    @pytest.mark.parametrize("flag", ["--reference", "--fast-path", "--validate"])
+    def test_removed_execution_mode_flags_are_rejected(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        flag: str,
+    ) -> None:
+        """The single-engine CLI no longer accepts legacy mode flags."""
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
+        with pytest.raises(SystemExit) as excinfo:
+            main(["run", flag, "--no-persist", str(study_file)])
+        assert excinfo.value.code == 2
+
+    def test_workers_flag_is_compatibility_hint(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """--reference selects ReferenceSimulationExecutor."""
-        from fbf.core.execution import ExecutionStrategy
-
-        capture: dict[str, object] = {}
-        self._capture_reference(monkeypatch, capture)
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--reference", "--no-persist", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        assert capture["strategy"] is ExecutionStrategy.AUTO
-
-    def test_fast_path_remains_separate_opt_in(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """--fast-path still selects the fast-path executor, independently."""
-        from fbf.core.execution.strategies.fast_path import FastPathSimulationExecutor
-
-        capture: dict[str, object] = {}
-        self._capture(monkeypatch, capture, parallel=False)
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--fast-path", "--no-persist", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        assert isinstance(capture["executor"], FastPathSimulationExecutor)
-
-    def test_reference_conflicts_with_fast_path(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """Fast-path + reference is rejected explicitly at pre-flight."""
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(
-            ["run", "--reference", "--fast-path", "--no-persist", str(study_file)]
-        )
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "--reference" in out
-        assert "--fast-path" in out
-
-    def test_reference_workers_parallel_preserved(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """With --workers N, slice dispatch passes the Reference executor + N."""
-        from fbf.core.execution import ExecutionStrategy
+        """--workers is forwarded as a hint and emits a stderr NOTE when > 1."""
+        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
 
         capture: dict[str, object] = {}
-        self._capture_reference(monkeypatch, capture)
+        self._capture_execution(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(
-            [
-                "run",
-                "--reference",
-                "--workers",
-                "3",
-                "--no-persist",
-                str(study_file),
-            ]
+            ["run", "--workers", "3", "--no-persist", str(study_file)]
         )
         assert rc == ExitCode.SUCCESS
+        assert capture["backend"] is ExecutionBackend.FAST
         assert capture["strategy"] is ExecutionStrategy.AUTO
         assert capture["workers"] == 3
+        assert "--workers is a compatibility hint" in capsys.readouterr().err
 
-    def test_reference_reports_coverage(
+
+class TestMissingNumba:
+    def test_missing_numba_exits_nonzero_without_fallback(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The completion summary reports reference derivation counts."""
-        import fbf.core.execution.strategies.reference as ref
+        """A missing Numba runtime fails loudly and never falls back.
 
-        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
+        The test isolates itself from the installed Numba environment by
+        blocking the lazy ``import numba`` inside backend selection, so it is
+        deterministic regardless of whether Numba is installed.
+        """
+        import builtins
+
+        real_import = builtins.__import__
+
+        def _blocked_import(
+            name: str, *args: Any, **kwargs: Any
+        ) -> Any:
+            if name == "numba" or name.startswith("numba."):
+                raise ModuleNotFoundError(f"No module named '{name}'")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", _blocked_import)
+
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--reference", "--no-persist", str(study_file)])
-        assert rc == ExitCode.SUCCESS
+        rc = main(["run", "--no-persist", str(study_file)])
+        assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
-        assert "Reference:" in out
-        assert "Horizon Groups:" in out
-        assert "Longest Path:" in out
-        assert "Month-Work:" in out
+        assert "FAST backend requires the optional Numba dependency" in out
+        assert "pip install fbf-core[numba]" in out
 
 
 class TestPersistenceControls:
@@ -683,27 +623,14 @@ class TestPersistenceControls:
         assert rc == ExitCode.VALIDATION_ERROR
         assert "--summary-only" in capsys.readouterr().out
 
-    def test_fast_path_conflicts_with_persist(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        """F1: --fast-path must not silently persist empty timelines."""
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--fast-path", str(study_file)])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "--fast-path" in out
-
-    def test_fast_path_with_no_persist_reports_coverage(
+    def test_no_persist_reports_fast_backend(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """F6: the completion summary reports fast-path vs reference coverage."""
+        """The completion summary reports the FAST backend."""
         import unittest.mock
 
         import fbf.core.execution.strategies.parallel_executor as pe
@@ -713,71 +640,10 @@ class TestPersistenceControls:
         monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--fast-path", "--no-persist", str(study_file)])
+        rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "Fast Path:" in out
-        assert "Reference Path:" in out
-        repo_cls.assert_not_called()
-
-    def test_validate_requires_fast_path(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        """F7: --validate without --fast-path is a pre-flight error."""
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--validate", str(study_file)])
-        assert rc == ExitCode.VALIDATION_ERROR
-        assert "--fast-path" in capsys.readouterr().out
-
-    def test_fast_path_validate_runs_and_reports(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        """F7: --fast-path --validate runs the pre-flight and reports coverage."""
-        import unittest.mock
-
-        import fbf.core.execution.strategies.fast_path as fp
-        import fbf.core.execution.strategies.parallel_executor as pe
-
-        repo_cls = unittest.mock.Mock()
-        monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
-        monkeypatch.setattr(
-            fp,
-            "select_validation_units",
-            lambda plan, max_units=8: tuple(plan.units[:2]),
-        )
-        monkeypatch.setattr(
-            fp,
-            "evaluate_closed_form",
-            lambda ctx: _make_fake_simulation_result(),
-        )
-        monkeypatch.setattr(
-            fp,
-            "_evaluate_workbook_scr_path",
-            lambda ctx: (Decimal("0"), True, Decimal("1000000"), None),
-        )
-
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(
-            [
-                "run",
-                "--fast-path",
-                "--validate",
-                "--no-persist",
-                str(study_file),
-            ]
-        )
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Validation:" in out
-        assert "fast-path unit(s)" in out
+        assert "Backend:        FAST (Numba)" in out
         repo_cls.assert_not_called()
 
     def test_no_persist_skips_database(
@@ -789,17 +655,29 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import fbf.core.execution.strategies.reference as ref
+        import fbf.core.execution as execution
+        from fbf.core.execution import ExecutionBackend
 
         repo_cls = unittest.mock.Mock()
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(ref, "parallel_execute", _make_fake_executor_result)
+
+        captured: dict[str, object] = {}
+
+        def _fake_execute_study_plan(
+            built: Any, *, options: Any = None, **kwargs: Any
+        ) -> ResearchExecutionResult:
+            assert options is not None
+            captured["backend"] = options.backend
+            return _make_fake_executor_result(built.plan, **kwargs)
+
+        monkeypatch.setattr(execution, "execute_study_plan", _fake_execute_study_plan)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", "--no-persist", "--summary-only", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "Units Run:" in out
+        assert captured["backend"] is ExecutionBackend.FAST
         repo_cls.assert_not_called()
 
     def test_default_persists(

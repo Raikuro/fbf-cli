@@ -289,20 +289,6 @@ def mock_sequential_execute(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pe, "sequential_execute", _mock_sequential_execute)
 
 
-@pytest.fixture
-def mock_parallel_execute(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mock parallel_execute at the source module."""
-
-    def _mock_parallel_execute(
-        plan: ResearchPlan, max_workers: int = 1, **kwargs: Any
-    ) -> ResearchExecutionResult:
-        outcomes = _generate_outcomes(plan)
-        return _make_execution_result(plan, outcomes)
-
-    import fbf.core.execution.strategies.parallel_executor as pe
-    monkeypatch.setattr(pe, "parallel_execute", _mock_parallel_execute)
-
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -797,7 +783,6 @@ withdrawal_policy:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_parallel_execute: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -810,8 +795,9 @@ withdrawal_policy:
             ]
         )
         assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Workers:             4" in out
+        captured = capsys.readouterr()
+        assert "Workers:             4" in captured.out
+        assert "--workers is a compatibility hint" in captured.err
 
     def test_custom_initial_capital(
         self,
@@ -854,6 +840,73 @@ withdrawal_policy:
         assert rc == ExitCode.ERROR
         err = capsys.readouterr().err
         assert "Execution failed" in err
+
+
+# ===================================================================
+# Tests: Execution backend
+# ===================================================================
+
+
+class TestCompareCommandBackend:
+    def test_requests_explicit_fast_summary_backend(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """compare requests explicit FAST with summary-grade (no timelines) output."""
+        import fbf.core.execution as execution
+
+        captured: dict[str, Any] = {}
+
+        def _fake_execute_study_plan(
+            built: Any, *, options: Any = None, **kwargs: Any
+        ) -> ResearchExecutionResult:
+            assert options is not None
+            captured["backend"] = options.backend
+            captured["strategy"] = options.strategy
+            captured["materialize_timeline"] = options.materialize_timeline
+            captured["summary_only"] = options.summary_only
+            return _make_execution_result(built.plan, _generate_outcomes(built.plan))
+
+        monkeypatch.setattr(execution, "execute_study_plan", _fake_execute_study_plan)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
+        rc = main(["compare", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        assert captured["backend"] is execution.ExecutionBackend.FAST
+        assert captured["strategy"] is execution.ExecutionStrategy.AUTO
+        assert captured["materialize_timeline"] is False
+        assert captured["summary_only"] is True
+
+    def test_executes_with_numba_executor(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The resolved backend executor is a Numba executor, not a fallback."""
+        import fbf.core.execution.strategies.parallel_executor as pe
+        from fbf.core.execution import NumbaSimulationExecutor
+
+        captured: dict[str, Any] = {}
+
+        def _fake_sequential_execute(
+            plan: ResearchPlan,
+            simulation_executor: Any = None,
+            **kwargs: Any,
+        ) -> ResearchExecutionResult:
+            captured["executor"] = simulation_executor
+            return _make_execution_result(plan, _generate_outcomes(plan))
+
+        monkeypatch.setattr(pe, "sequential_execute", _fake_sequential_execute)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
+        rc = main(["compare", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        assert isinstance(captured["executor"], NumbaSimulationExecutor)
 
 
 # ===================================================================
@@ -917,6 +970,45 @@ class TestCompareCommandPersistence:
         assert rc == ExitCode.SUCCESS
         # Verify database was created
         assert Path(db_path).exists()
+
+    def test_persisted_result_is_summary_grade(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """compare persists aggregate statistics without per-month timelines."""
+        from fbf.core.persistence import SQLiteRepository, create_persistence_context
+
+        from tests.fixtures.cli_harness import (
+            inject_data_dir,
+            write_canonical_bundle,
+        )
+
+        write_canonical_bundle(tmp_path)
+        inject_data_dir(monkeypatch, tmp_path)
+        db_path = str(tmp_path / "test_compare_summary.db")
+        monkeypatch.setattr(
+            "fbf.cli.commands.compare_command._DEFAULT_DB_PATH", db_path
+        )
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
+        rc = main(["compare", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+
+        repo = SQLiteRepository(db_path)
+        experiment_id = repo.find_experiment_by_name("Compare Test Study")
+        assert experiment_id is not None
+        plan_id = repo.find_plan_by_experiment(experiment_id)
+        assert plan_id is not None
+        result_id = repo.find_result_by_plan(plan_id)
+        assert result_id is not None
+
+        context = create_persistence_context(str(tmp_path))
+        loaded = repo.load_execution_result(result_id, context)
+        assert loaded.results
+        assert all(r.timeline.monthly_results == () for r in loaded.results)
+        assert all(r.statistics.months_simulated >= 360 for r in loaded.results)
 
     def test_database_unreachable_does_not_crash(
         self,

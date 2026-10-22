@@ -28,6 +28,7 @@ _TIER12_CORE_MODULES = {
     "fbf.core.execution",
     "fbf.core.optimization",
     "fbf.core.persistence",
+    "fbf.core.research",
 }
 
 # Documented, intentional test-level use of Core Tier-3 internals.
@@ -54,10 +55,8 @@ _ALLOWED_TEST_TIER3_MODULES = {
     "fbf.core.execution.pipeline.simulation",
     "fbf.core.execution.pipeline.simulation_context",
     "fbf.core.execution.result",
-    # Reference / fast-path strategy equivalence contracts.
-    "fbf.core.execution.strategies.fast_path",
+    # Strategy execution seam used to capture the resolved backend executor.
     "fbf.core.execution.strategies.parallel_executor",
-    "fbf.core.execution.strategies.reference",
     # SWR optimizer internals exercised by the optimize command tests.
     "fbf.core.optimization.swr_optimizer",
     # Persistence round-trip fixtures, schema assertions, and error mapping.

@@ -86,16 +86,23 @@ class _SWREvaluator:
 
         candidate_config = replace(self._config, withdrawal_policy_values=(candidate,))
         built = build_study_plan(candidate_config, self._data_dir, self._capital)
-        plan = built.plan
 
-        if self._workers == 1:
-            from fbf.core.execution import sequential_execute
+        from fbf.core.execution import (
+            ExecutionBackend,
+            ExecutionOptions,
+            ExecutionStrategy,
+            execute_study_plan,
+        )
 
-            result = sequential_execute(plan)
-        else:
-            from fbf.core.execution import parallel_execute
-
-            result = parallel_execute(plan, max_workers=self._workers)
+        result = execute_study_plan(
+            built,
+            options=ExecutionOptions(
+                backend=ExecutionBackend.FAST,
+                strategy=ExecutionStrategy.AUTO,
+                workers=self._workers,
+                summary_only=True,
+            ),
+        )
 
         sim_results = result.results
         success_count = sum(1 for r in sim_results if r.statistics.success)
@@ -147,7 +154,10 @@ class OptimizeCommand(BaseCommand):
             "--workers",
             type=int,
             default=1,
-            help="Number of parallel workers",
+            help=(
+                "Compatibility hint; the FAST (Numba) backend always executes "
+                "sequentially, so a value other than 1 has no effect"
+            ),
         )
         parser.add_argument(
             "--tolerance",
@@ -194,6 +204,13 @@ class OptimizeCommand(BaseCommand):
 
         capital = Money(initial_capital, Currency.EUR)
         workers = max(args.workers, 1)
+        if workers > 1:
+            print(
+                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
+                "backend always executes sequentially, so the requested worker "
+                "count has no effect.",
+                file=sys.stderr,
+            )
 
         # --- 1. Parse and validate YAML --------------------------------------
         study_path = Path(args.study_file)
@@ -351,14 +368,22 @@ class OptimizeCommand(BaseCommand):
                 plan_id = repo.save_plan(optimal_plan, experiment_id, persistence_context)
 
                 try:
-                    if workers == 1:
-                        from fbf.core.execution import (
-                            sequential_execute,
-                        )
-                        optimal_result = sequential_execute(optimal_plan)
-                    else:
-                        from fbf.core.execution import parallel_execute
-                        optimal_result = parallel_execute(optimal_plan, max_workers=workers)
+                    from fbf.core.execution import (
+                        ExecutionBackend,
+                        ExecutionOptions,
+                        ExecutionStrategy,
+                        execute_study_plan,
+                    )
+
+                    optimal_result = execute_study_plan(
+                        optimal_built,
+                        options=ExecutionOptions(
+                            backend=ExecutionBackend.FAST,
+                            strategy=ExecutionStrategy.AUTO,
+                            workers=workers,
+                            summary_only=True,
+                        ),
+                    )
 
                     repo.save_execution_result(
                         plan_id, optimal_result, persistence_context, elapsed

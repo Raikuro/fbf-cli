@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fbf.core.domain import AssetClass, Dataset, MarketSnapshot
@@ -527,14 +528,103 @@ class TestOptimizeCommandExecution:
         assert "No withdrawal rate satisfies criteria" in out
 
 
+class TestOptimizeCommandBackend:
+    def _evaluator(self, tmp_path: Path) -> Any:
+        from fbf.core.domain import Currency, Money
+        from fbf.core.study import StudyConfiguration, load_yaml
+
+        from fbf.cli.commands.optimize_command import _SWREvaluator
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
+        config = StudyConfiguration.from_yaml(load_yaml(study_file))
+        return _SWREvaluator(
+            config,
+            str(tmp_path),
+            Money(Decimal("1000000"), Currency.EUR),
+            Decimal("0.95"),
+            1,
+        )
+
+    def test_evaluator_requests_explicit_fast_summary_backend(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Candidate evaluation requests explicit FAST summary-grade output."""
+        from types import SimpleNamespace
+
+        import fbf.core.execution as execution
+
+        captured: dict[str, Any] = {}
+
+        def _fake_execute_study_plan(
+            built: Any, *, options: Any = None, **kwargs: Any
+        ) -> Any:
+            assert options is not None
+            captured["backend"] = options.backend
+            captured["materialize_timeline"] = options.materialize_timeline
+            captured["summary_only"] = options.summary_only
+            return SimpleNamespace(
+                results=(
+                    SimpleNamespace(statistics=SimpleNamespace(success=True)),
+                )
+            )
+
+        monkeypatch.setattr(execution, "execute_study_plan", _fake_execute_study_plan)
+
+        outcome = self._evaluator(tmp_path).evaluate(Decimal("0.04"))
+        assert outcome.success is True
+        assert captured["backend"] is execution.ExecutionBackend.FAST
+        assert captured["materialize_timeline"] is False
+        assert captured["summary_only"] is True
+
+    def test_evaluator_executes_with_numba_executor(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The resolved backend executor is a Numba executor, not a fallback."""
+        from types import SimpleNamespace
+
+        import fbf.core.execution.strategies.parallel_executor as pe
+        from fbf.core.execution import NumbaSimulationExecutor
+
+        captured: dict[str, Any] = {}
+
+        def _fake_sequential_execute(
+            plan: Any, simulation_executor: Any = None, **kwargs: Any
+        ) -> Any:
+            captured["executor"] = simulation_executor
+            return SimpleNamespace(
+                results=(
+                    SimpleNamespace(statistics=SimpleNamespace(success=True)),
+                )
+            )
+
+        monkeypatch.setattr(pe, "sequential_execute", _fake_sequential_execute)
+
+        self._evaluator(tmp_path).evaluate(Decimal("0.04"))
+        assert isinstance(captured["executor"], NumbaSimulationExecutor)
+
+
 class TestOptimizeCommandPersistence:
     def test_study_persists_to_database(
         self,
         tmp_path: Path,
-        mock_dataset: None,
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        from tests.fixtures.cli_harness import (
+            inject_data_dir,
+            write_canonical_bundle,
+        )
+
+        write_canonical_bundle(tmp_path)
+        inject_data_dir(monkeypatch, tmp_path)
         db_path = str(tmp_path / "test_optimize.db")
 
         def mock_optimize_with_persistence(
@@ -563,3 +653,19 @@ class TestOptimizeCommandPersistence:
         (out, err) = capsys.readouterr()
         assert rc == ExitCode.SUCCESS
         assert "Study ID:" in out or "experiment saved" in err
+
+        from fbf.core.persistence import SQLiteRepository, create_persistence_context
+
+        repo = SQLiteRepository(db_path)
+        experiment_id = repo.find_experiment_by_name("Optimize Test Study")
+        assert experiment_id is not None
+        plan_id = repo.find_plan_by_experiment(experiment_id)
+        assert plan_id is not None
+        result_id = repo.find_result_by_plan(plan_id)
+        assert result_id is not None
+
+        context = create_persistence_context(str(tmp_path))
+        loaded = repo.load_execution_result(result_id, context)
+        assert loaded.results
+        assert all(r.timeline.monthly_results == () for r in loaded.results)
+        assert all(r.statistics.months_simulated >= 360 for r in loaded.results)

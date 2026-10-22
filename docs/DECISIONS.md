@@ -35,20 +35,31 @@ configuration file may set a different default.
 
 ---
 
-## Fast-Path Cannot Persist
+## Compare and Optimize Persist Summary-Grade Results
 
-**Decision:** `--fast-path` cannot be combined with `--persist-study`.
-Returns a validation error if both are specified.
+**Decision:** `compare` and `optimize` persist aggregate execution
+statistics (success/failure counts, final wealth, drawdown) without per-month
+timelines. `run --persist-study` is the only command that materializes and
+stores full per-month timelines.
 
-**Why:** Fast path produces empty per-month timelines. Persistence is the
-CLI default. Consumers would get empty data silently.
+**Why:** The single FAST (Numba) backend produces empty timelines unless
+timeline materialization is explicitly requested, and both commands render
+only aggregate metrics. No CLI consumer (`list`, `export`) reads per-month
+timelines from a stored comparison or optimization. Requesting whole-plan
+timeline materialization for comparison/optimization grids would be infeasible
+at research scale and is bounded by the `max_materialized_units` safety guard.
+Both commands therefore encode the summary-only contract explicitly through
+`ExecutionOptions.summary_only=True`, which is fail-closed: if timeline
+materialization ever defaults on, the mutually exclusive options raise instead
+of silently persisting whole-plan timelines.
 
-**Alternatives rejected:** Generating real timelines in fast path — rejected
-because the additional complexity is not justified for an opt-in
-approximate mode.
+**Alternatives rejected:** Materializing whole-plan timelines for
+compare/optimize — infeasible at grid scale and would trip the
+`max_materialized_units` guard.
 
-**Consequence:** Valid fast-path combinations are `--fast-path --no-persist`
-and `--fast-path --summary-only`.
+**Consequence:** Persisted compare/optimize results round-trip as
+summary-grade results (statistics only). Use `run --persist-study` when full
+monthly trajectories are required.
 
 ---
 

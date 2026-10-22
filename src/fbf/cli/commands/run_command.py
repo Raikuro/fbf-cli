@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
+import sys
 import time
 from decimal import Decimal
 from pathlib import Path
@@ -21,9 +22,9 @@ from fbf.core.persistence import (
     SQLiteRepository,
     create_persistence_context,
 )
-from fbf.core.research.part3_pipeline import execute_part3_pipeline
-from fbf.core.research.part3_planner import (
+from fbf.core.research import (
     Part3PlannerConfig,
+    execute_part3_pipeline,
     load_manifest,
     materialize_part3_plan,
 )
@@ -189,8 +190,10 @@ class RunCommand(BaseCommand):
             type=str,
             default=None,
             help=(
-                "Number of parallel workers; 'max' uses every available logical "
-                "CPU (default: config execution.default_workers or 1)"
+                "Compatibility hint accepted for existing scripts; the FAST "
+                "(Numba) backend always executes sequentially, so a value other "
+                "than 1 has no effect (default: config "
+                "execution.default_workers or 1)"
             ),
         )
         parser.add_argument(
@@ -229,30 +232,6 @@ class RunCommand(BaseCommand):
             action="store_true",
             help="Keep only aggregate statistics in memory (strip per-month "
             "timelines); cannot be combined with --persist-study",
-        )
-        parser.add_argument(
-            "--fast-path",
-            action="store_true",
-            help="Use the closed-form fast path for constant-allocation + "
-            "fixed-real-withdrawal studies (results validated equivalent to the "
-            "reference Decimal engine)",
-        )
-        parser.add_argument(
-            "--reference",
-            action="store_true",
-            help="Explicitly use the Reference executor: reproduce the "
-            "canonical Reference Decimal run for each family's longest horizon "
-            "and derive shorter-horizon results from it bit-exactly. This is "
-            "the default exact execution mode for plans that benefit from "
-            "horizon derivation; the flag documents intent and preserves existing "
-            "scripts (cannot be combined with --fast-path)",
-        )
-        parser.add_argument(
-            "--validate",
-            action="store_true",
-            help="Run a deterministic sample of the fast-path execution through "
-            "both the fast path and the canonical Decimal reference engine and "
-            "fail loudly on any divergence; requires --fast-path",
         )
         parser.add_argument(
             "--profile",
@@ -404,47 +383,13 @@ class RunCommand(BaseCommand):
             print("       Persisted results require full per-month timelines.")
             return ExitCode.VALIDATION_ERROR
 
-        if args.fast_path and args.persist_study:
-            print("ERROR: --fast-path cannot be combined with --persist-study")
-            print("       The fast path produces summary-grade results without")
-            print("       per-month timelines, so persisted results would be")
-            print("       silently empty. Re-run with --no-persist or --summary-only.")
-            return ExitCode.VALIDATION_ERROR
-
-        if args.validate and not args.fast_path:
-            print("ERROR: --validate requires --fast-path")
-            print("       --validate compares the fast path against the canonical")
-            print("       Decimal reference engine, so it is meaningless without it.")
-            return ExitCode.VALIDATION_ERROR
-
-        execution_mode_flags = []
-        if args.fast_path:
-            execution_mode_flags.append("--fast-path")
-        if args.reference:
-            execution_mode_flags.append("--reference")
-        if len(execution_mode_flags) > 1:
-            flags_text = " and ".join(execution_mode_flags)
-            print("ERROR: execution-mode flags are mutually exclusive: " + flags_text)
-            print("       Request exactly one; the default is Reference.")
-            return ExitCode.VALIDATION_ERROR
-
-        if args.validate:
-            from fbf.core.execution import (
-                FastPathValidationError,
-                run_fast_path_validation,
+        if workers > 1:
+            print(
+                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
+                "backend always executes sequentially, so the requested worker "
+                "count has no effect.",
+                file=sys.stderr,
             )
-
-            try:
-                sampled_units, _eligible_units = run_fast_path_validation(plan)
-            except FastPathValidationError as exc:
-                print("ERROR: " + str(exc))
-                return ExitCode.VALIDATION_ERROR
-            if sampled_units == 0:
-                print("Validation:     skipped (no fast-path-eligible units)")
-            else:
-                print(
-                    f"Validation:     OK ({sampled_units} fast-path unit(s) vs Decimal reference)"
-                )
 
         from fbf.core.execution import ExecutionProfiler, NoOpProfiler
 
@@ -459,59 +404,29 @@ class RunCommand(BaseCommand):
         streamed_success_count: int | None = None
         research_result: Any = None
 
-        # Detect Part 3 for execution path
-        is_part3 = (
-            study_config.allocation_policy_type == "ConstantAllocationPolicy"
-            and study_config.withdrawal_policy_type == "FixedRealWithdrawalPolicy"
-            and study_config.withdrawal_policy_values is not None
-            and any(float(v) == 0.035 for v in study_config.withdrawal_policy_values)
-            and any(float(v) == 0.0325 for v in study_config.withdrawal_policy_values)
-            and any(float(v) == 0.04 for v in study_config.withdrawal_policy_values)
+        # --- 11a. Execute ----------------------------------------------------
+        # The FAST (Numba) backend is the only execution path.  Persisted runs
+        # stream the plan in cohort-aligned slices with timeline materialization;
+        # non-persisted runs execute the whole plan in one call.
+        from fbf.core.execution import (
+            ExecutionBackend,
+            ExecutionOptions,
+            execute_study_plan,
+            iter_execute_study_plan,
         )
 
-        # --- 11a. Execute ----------------------------------------------------
-        # Reference is the sole reference execution strategy: every
-        # reference run (no flag, or ``--reference``) routes through the
-        # Reference executor.  It materializes ~0.37 MiB of timeline
-        # payload per unit, so whole-plan dispatch (~110 GiB for the ERN grid)
-        # must never be handed to a single executor call — it goes through the
-        # memory-safe cohort-slice dispatch instead.  Non-derivable plans (no
-        # derived results) run through the same dispatch: each unit is evaluated
-        # through the canonical Decimal engine inside the executor, so there is
-        # no separate reference path.
         if is_part3:
-            # Part 3 uses its own pipeline with CAPE regime aggregation
-            from fbf.core.execution import ExecutionOptions
-
+            # Part 3 uses its own pipeline with CAPE regime aggregation.
             exec_options = ExecutionOptions(
-                strategy=ExecutionStrategy.AUTO if args.fast_path else ExecutionStrategy.SEQUENTIAL,
+                backend=ExecutionBackend.FAST,
+                strategy=ExecutionStrategy.AUTO,
                 workers=workers,
                 summary_only=args.summary_only,
-            )
-            # For Part 3, we need the original Part3PlanResult, not the BuiltStudy
-            # Re-materialize the Part 3 plan
-            planner_config = Part3PlannerConfig(
-                equity_allocations=tuple(
-                    Decimal(str(v)) for v in study_config.allocation_policy_values
-                ),
-                withdrawal_rates=tuple(
-                    Decimal(str(v)) for v in study_config.withdrawal_policy_values
-                ),
-                horizon_years=study_config.horizon_years,
-                final_value_targets=study_config.final_value_target_values
-                if study_config.final_value_target_values
-                else (Decimal("0"),),
-                allocation_policy_type=study_config.allocation_policy_type,
-                withdrawal_policy_type=study_config.withdrawal_policy_type,
-            )
-            manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
-            manifest = load_manifest(manifest_path)
-            trajectory = load_canonical_dataset(manifest_path.parent)
-            part3_plan = materialize_part3_plan(
-                manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH
+                profiler=profiler,
             )
             try:
-                part3_result = execute_part3_pipeline(part3_plan, exec_options)
+                part3_built: Any = built
+                part3_result = execute_part3_pipeline(part3_built, exec_options)
                 research_result = part3_result.execution
             except Exception as exc:
                 progress.finish()
@@ -531,184 +446,106 @@ class RunCommand(BaseCommand):
             print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
             print(f"Units Run:      {len(sim_results):,}")
             print(f"Units Failed:   {failure_count:,}")
-            if args.fast_path:
-                from fbf.core.execution import (
-                    expected_report,
-                    fast_path_unit_counts,
-                    reference_month_work,
-                )
-                fast_units, reference_units = fast_path_unit_counts(plan)
-                print(f"Fast Path:      {fast_units:,} units (closed form)")
-                print(f"Reference Path: {reference_units:,} units (fallback)")
-                report = expected_report(plan)
-                if report.groups:
-                    print(f"Horizon Groups: {report.groups:,} families")
-                    print(
-                        f"Longest Path:   {report.longest_path_evaluations:,} "
-                        f"evaluation(s) reused for {report.derived_results:,} derived unit(s)"
-                    )
-                print(
-                    f"Month-Work:     {report.month_work:,} months "
-                    f"/ {reference_month_work(plan):,} months (reference)"
-                )
-            if not args.fast_path:
-                from fbf.core.execution import (
-                    expected_reference_report,
-                    reference_month_work,
-                )
-                ref_report = expected_reference_report(plan)
-                print(f"Reference: {ref_report.logical_units:,} units")
-                if ref_report.independent_evaluations:
-                    print(
-                        f"Direct Evaluations: {ref_report.independent_evaluations:,} units "
-                        f"(non-prefix fallback)"
-                    )
-                if ref_report.groups:
-                    print(f"Horizon Groups: {ref_report.groups:,} families")
-                    print(
-                        f"Longest Path:   {ref_report.longest_path_evaluations:,} "
-                        f"evaluation(s) reused for {ref_report.derived_results:,} derived unit(s)"
-                    )
-                print(
-                    f"Month-Work:     {ref_report.month_work:,} months "
-                    f"/ {reference_month_work(plan):,} months (reference)"
-                )
+            print("Backend:        FAST (Numba)")
             print(f"Execution Time: {_format_duration(elapsed)}")
             return ExitCode.SUCCESS
-        elif args.fast_path:
-            from fbf.core.execution import FastPathSimulationExecutor
 
-            simulation_executor = FastPathSimulationExecutor()
-            if workers == 1:
-                from fbf.core.execution import (
-                    sequential_execute,
-                )
+        exec_options = ExecutionOptions(
+            backend=ExecutionBackend.FAST,
+            strategy=ExecutionStrategy.AUTO,
+            workers=workers,
+            summary_only=args.summary_only,
+            materialize_timeline=args.persist_study,
+            profiler=profiler,
+        )
 
-                research_result = sequential_execute(
-                    plan,
-                    simulation_executor=simulation_executor,
-                    progress_callback=progress.update,
-                    summary_only=args.summary_only,
-                    profiler=profiler,
+        persistence_repo = None
+        persistence_context = None
+        persistence_attempt = None
+        if args.persist_study:
+            try:
+                db_path = Path(_DEFAULT_DB_PATH).expanduser()
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                repo = SQLiteRepository(str(db_path))
+                ctx = create_persistence_context(context.data_dir)
+                identity = ExperimentIdentity(
+                    name=experiment_def.name, revision=study_config.version or "1.0"
                 )
+                experiment_id = repo.save_experiment(identity, experiment_def, ctx)
+                plan_id = repo.save_plan(plan, experiment_id, ctx)
+                attempt = repo.begin_execution(plan_id, total_units, ctx)
+            except DuplicateStudyError:
+                persistence_note = (
+                    "NOTE: Experiment already exists with this name/revision; "
+                    "results were not persisted (existing study retained)."
+                )
+            except Exception as exc:
+                persistence_warning = str(exc)
             else:
-                from fbf.core.execution import (
-                    parallel_execute,
-                )
+                persistence_repo = repo
+                persistence_context = ctx
+                persistence_attempt = attempt
 
-                research_result = parallel_execute(
-                    plan,
-                    max_workers=workers,
-                    simulation_executor=simulation_executor,
-                    progress_callback=progress.update,
-                    summary_only=args.summary_only,
-                    profiler=profiler,
-                )
-        else:
-            # Default execution path (no --fast-path, no --reference, non-Part3):
-            # auto-select the backend.  With --persist-study the plan is streamed
-            # in cohort-aligned slices and each slice is appended as it completes;
-            # otherwise the whole plan is executed in one call.
-            from fbf.core.execution import (
-                ExecutionOptions,
-                execute_study_plan,
-                iter_execute_study_plan,
-            )
-
-            exec_options = ExecutionOptions(
-                strategy=ExecutionStrategy.AUTO,
-                workers=workers,
-                summary_only=args.summary_only,
-                materialize_timeline=args.persist_study,
-            )
-
-            persistence_repo = None
-            persistence_context = None
-            persistence_attempt = None
-            if args.persist_study:
-                try:
-                    db_path = Path(_DEFAULT_DB_PATH).expanduser()
-                    db_path.parent.mkdir(parents=True, exist_ok=True)
-                    repo = SQLiteRepository(str(db_path))
-                    ctx = create_persistence_context(context.data_dir)
-                    identity = ExperimentIdentity(
-                        name=experiment_def.name, revision=study_config.version or "1.0"
-                    )
-                    experiment_id = repo.save_experiment(identity, experiment_def, ctx)
-                    plan_id = repo.save_plan(plan, experiment_id, ctx)
-                    attempt = repo.begin_execution(plan_id, total_units, ctx)
-                except DuplicateStudyError:
-                    persistence_note = (
-                        "NOTE: Experiment already exists with this name/revision; "
-                        "results were not persisted (existing study retained)."
-                    )
-                except Exception as exc:
-                    persistence_warning = str(exc)
-                else:
-                    persistence_repo = repo
-                    persistence_context = ctx
-                    persistence_attempt = attempt
-
-            if args.persist_study:
-                streamed_success_count = 0
-                try:
-                    for chunk in iter_execute_study_plan(built, options=exec_options):
-                        if (
-                            persistence_repo is not None
-                            and persistence_context is not None
-                            and persistence_attempt is not None
-                        ):
-                            try:
-                                persistence_attempt = persistence_repo.append_execution_slice(
-                                    persistence_attempt.result_id,
-                                    persistence_attempt.attempt_id,
-                                    chunk.start_index,
-                                    chunk.result.results,
-                                    persistence_context,
-                                )
-                            except Exception as exc:
-                                _mark_persistence_failed(
-                                    persistence_repo, persistence_attempt, str(exc)
-                                )
-                                persistence_warning = str(exc)
-                                persistence_repo = None
-                                persistence_context = None
-                                persistence_attempt = None
-                        streamed_success_count += sum(
-                            1 for r in chunk.result.results if r.statistics.success
-                        )
-                        del chunk
+        if args.persist_study:
+            streamed_success_count = 0
+            try:
+                for chunk in iter_execute_study_plan(built, options=exec_options):
                     if (
                         persistence_repo is not None
                         and persistence_context is not None
                         and persistence_attempt is not None
                     ):
                         try:
-                            persistence_repo.complete_execution(
+                            persistence_attempt = persistence_repo.append_execution_slice(
                                 persistence_attempt.result_id,
                                 persistence_attempt.attempt_id,
-                                time.perf_counter() - start_time,
+                                chunk.start_index,
+                                chunk.result.results,
+                                persistence_context,
                             )
                         except Exception as exc:
                             _mark_persistence_failed(
                                 persistence_repo, persistence_attempt, str(exc)
                             )
                             persistence_warning = str(exc)
-                except Exception as exc:
-                    if persistence_repo is not None and persistence_attempt is not None:
-                        _mark_persistence_failed(persistence_repo, persistence_attempt, str(exc))
-                    progress.finish()
-                    elapsed = time.perf_counter() - start_time
-                    print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
-                    return ExitCode.ERROR
-            else:
-                try:
-                    research_result = execute_study_plan(built, options=exec_options)
-                except Exception as exc:
-                    progress.finish()
-                    elapsed = time.perf_counter() - start_time
-                    print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
-                    return ExitCode.ERROR
+                            persistence_repo = None
+                            persistence_context = None
+                            persistence_attempt = None
+                    streamed_success_count += sum(
+                        1 for r in chunk.result.results if r.statistics.success
+                    )
+                    del chunk
+                if (
+                    persistence_repo is not None
+                    and persistence_context is not None
+                    and persistence_attempt is not None
+                ):
+                    try:
+                        persistence_repo.complete_execution(
+                            persistence_attempt.result_id,
+                            persistence_attempt.attempt_id,
+                            time.perf_counter() - start_time,
+                        )
+                    except Exception as exc:
+                        _mark_persistence_failed(
+                            persistence_repo, persistence_attempt, str(exc)
+                        )
+                        persistence_warning = str(exc)
+            except Exception as exc:
+                if persistence_repo is not None and persistence_attempt is not None:
+                    _mark_persistence_failed(persistence_repo, persistence_attempt, str(exc))
+                progress.finish()
+                elapsed = time.perf_counter() - start_time
+                print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
+                return ExitCode.ERROR
+        else:
+            try:
+                research_result = execute_study_plan(built, options=exec_options)
+            except Exception as exc:
+                progress.finish()
+                elapsed = time.perf_counter() - start_time
+                print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
+                return ExitCode.ERROR
 
 
         progress.finish()
@@ -734,51 +571,7 @@ class RunCommand(BaseCommand):
         print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
         print(f"Units Run:      {total_units:,}")
         print(f"Units Failed:   {failure_count:,}")
-        if args.fast_path:
-            from fbf.core.execution import (
-                expected_report,
-                fast_path_unit_counts,
-                reference_month_work,
-            )
-
-            fast_units, reference_units = fast_path_unit_counts(plan)
-            print(f"Fast Path:      {fast_units:,} units (closed form)")
-            print(f"Reference Path: {reference_units:,} units (fallback)")
-            report = expected_report(plan)
-            if report.groups:
-                print(f"Horizon Groups: {report.groups:,} families")
-                print(
-                    f"Longest Path:   {report.longest_path_evaluations:,} "
-                    f"evaluation(s) reused for {report.derived_results:,} derived unit(s)"
-                )
-            print(
-                f"Month-Work:     {report.month_work:,} months "
-                f"/ {reference_month_work(plan):,} months (reference)"
-            )
-        else:
-            # Default path (AUTO backend) or --reference: use Reference report
-            from fbf.core.execution import (
-                expected_reference_report,
-                reference_month_work,
-            )
-
-            ref_report = expected_reference_report(plan)
-            print(f"Reference: {ref_report.logical_units:,} units")
-            if ref_report.independent_evaluations:
-                print(
-                    f"Direct Evaluations: {ref_report.independent_evaluations:,} units "
-                    f"(non-prefix fallback)"
-                )
-            if ref_report.groups:
-                print(f"Horizon Groups: {ref_report.groups:,} families")
-                print(
-                    f"Longest Path:   {ref_report.longest_path_evaluations:,} "
-                    f"evaluation(s) reused for {ref_report.derived_results:,} derived unit(s)"
-                )
-            print(
-                f"Month-Work:     {ref_report.month_work:,} months "
-                f"/ {reference_month_work(plan):,} months (reference)"
-            )
+        print("Backend:        FAST (Numba)")
         print(f"Execution Time: {_format_duration(elapsed)}")
 
         # --- 14. Per-cell results ---------------------------------------------

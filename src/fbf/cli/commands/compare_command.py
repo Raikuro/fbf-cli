@@ -205,7 +205,10 @@ class CompareCommand(BaseCommand):
             "--workers",
             type=int,
             default=1,
-            help="Number of parallel workers",
+            help=(
+                "Compatibility hint; the FAST (Numba) backend always executes "
+                "sequentially, so a value other than 1 has no effect"
+            ),
         )
         parser.add_argument(
             "--initial-capital",
@@ -291,16 +294,32 @@ class CompareCommand(BaseCommand):
         print(f"Workers:             {workers}")
         print()
 
+        if workers > 1:
+            print(
+                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
+                "backend always executes sequentially, so the requested worker "
+                "count has no effect.",
+                file=sys.stderr,
+            )
+
         start_time = time.perf_counter()
         try:
-            if workers == 1:
-                from fbf.core.execution import sequential_execute
+            from fbf.core.execution import (
+                ExecutionBackend,
+                ExecutionOptions,
+                ExecutionStrategy,
+                execute_study_plan,
+            )
 
-                result = sequential_execute(plan)
-            else:
-                from fbf.core.execution import parallel_execute
-
-                result = parallel_execute(plan, max_workers=workers)
+            result = execute_study_plan(
+                built,
+                options=ExecutionOptions(
+                    backend=ExecutionBackend.FAST,
+                    strategy=ExecutionStrategy.AUTO,
+                    workers=workers,
+                    summary_only=True,
+                ),
+            )
         except Exception as exc:
             elapsed = time.perf_counter() - start_time
             print(

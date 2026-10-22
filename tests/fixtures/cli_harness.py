@@ -46,3 +46,24 @@ def patch_cli_dataset(
     """Prepare a CLI invocation with both a data directory and dataset."""
     inject_data_dir(monkeypatch, data_dir)
     patch_canonical_dataset(monkeypatch, dataset)
+
+
+def write_canonical_bundle(data_dir: Path) -> None:
+    """Write a minimal canonical ERN dataset bundle to ``data_dir``.
+
+    The series are synthetic (constant returns); the intent is to exercise the
+    real dataset loader and the persistence reconstruction path, not ERN
+    semantics.  Coverage follows Core's historical window so plans can be
+    built and reloaded end to end.
+    """
+    rows = ["date,value"]
+    year, month = 1871, 2
+    while (year, month) <= (2026, 6):
+        rows.append(f"{year}-{month:02d}-01,0.005")
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    text = "\n".join(rows) + "\n"
+    for filename in ("spx_tr_real.csv", "spx_tr.csv", "bond_10y_tr_real.csv"):
+        (data_dir / filename).write_text(text, encoding="utf-8")
+    (data_dir / "cpi.csv").write_text(
+        "date,value\n1871-01-01,1.0\n2026-06-01,1.0\n", encoding="utf-8"
+    )

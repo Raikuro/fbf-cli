@@ -70,35 +70,32 @@ def _run(path: Path, *flags: str) -> int:
     return main(["run", *flags, "--workers", "1", "--no-persist", "--summary-only", str(path)])
 
 
-def test_fast_path_grid_prints_derivation_and_per_cell(
-    grid_file: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert _run(grid_file, "--fast-path") == ExitCode.SUCCESS
-    output = capsys.readouterr().out
-    assert "Fast Path:" in output
-    assert "Horizon Groups:" in output
-    assert "Per-Cell Results (grid):" in output
-    assert "horizon_years=3" in output and "horizon_years=4" in output
-
-
-def test_default_grid_reports_reference(
+def test_grid_prints_backend_and_per_cell(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
-    assert "Reference:" in output
-    assert "Longest Path:" in output
+    assert "Backend:        FAST (Numba)" in output
+    assert "Per-Cell Results (grid):" in output
+    assert "horizon_years=3" in output and "horizon_years=4" in output
+
+
+def test_default_grid_reports_fast_backend(
+    grid_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(grid_file) == ExitCode.SUCCESS
+    output = capsys.readouterr().out
+    assert "Backend:        FAST (Numba)" in output
     assert "Per-Cell Results (grid):" in output
 
 
-def test_default_single_horizon_reports_reference(
+def test_default_single_horizon_reports_fast_backend(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     grid_file.write_text(_SINGLE_YAML, encoding="utf-8")
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
-    assert "Reference:" in output
-    assert "Horizon Groups:" in output
+    assert "Backend:        FAST (Numba)" in output
 
 
 def test_grid_cell_layout_keeps_ern_axes_first(
@@ -112,37 +109,10 @@ def test_grid_cell_layout_keeps_ern_axes_first(
         assert names == ["equity_allocation", "withdrawal_rate", "horizon_years"]
 
 
-def test_explicit_reference_grid_has_same_public_summary(
-    grid_file: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("flag", ["--reference", "--fast-path", "--validate"])
+def test_removed_execution_mode_flags_are_rejected(
+    grid_file: Path, flag: str
 ) -> None:
-    assert _run(grid_file, "--reference") == ExitCode.SUCCESS
-    output = capsys.readouterr().out
-    assert "Reference:" in output
-    assert "Month-Work:" in output
-    assert "Per-Cell Results (grid):" in output
-
-
-def test_reference_and_fast_path_are_rejected(
-    grid_file: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert _run(grid_file, "--reference", "--fast-path") == ExitCode.VALIDATION_ERROR
-    output = capsys.readouterr().out
-    assert "--reference" in output and "--fast-path" in output
-
-
-def test_default_and_explicit_reference_emit_identical_cells(
-    grid_file: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert _run(grid_file) == ExitCode.SUCCESS
-    default_cells = [
-        line
-        for line in capsys.readouterr().out.splitlines()
-        if line.startswith("cell: ")
-    ]
-    assert _run(grid_file, "--reference") == ExitCode.SUCCESS
-    explicit_cells = [
-        line
-        for line in capsys.readouterr().out.splitlines()
-        if line.startswith("cell: ")
-    ]
-    assert explicit_cells == default_cells
+    with pytest.raises(SystemExit) as excinfo:
+        _run(grid_file, flag)
+    assert excinfo.value.code == 2
