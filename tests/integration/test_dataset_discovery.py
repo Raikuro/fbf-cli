@@ -50,9 +50,13 @@ def _write_bundle(data_dir: Path, *, missing: str | None = None) -> Path:
             continue
         rows = ["date,value"]
         level = 100.0
-        for month in range(1, 13):
-            rows.append(f"2000-{month:02d}-01,{level:.2f}")
+        year, month = 1871, 2
+        while (year, month) <= (2026, 12):
+            rows.append(f"{year:04d}-{month:02d}-01,{level:.2f}")
             level += 1.0
+            month += 1
+            if month == 13:
+                year, month = year + 1, 1
         (data_dir / filename).write_text("\n".join(rows) + "\n", encoding="utf-8")
     return data_dir
 
