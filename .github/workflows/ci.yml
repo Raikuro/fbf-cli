@@ -17,8 +17,8 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      - name: Install fbf-core from PyPI
-        run: pip install "fbf-core>=0.1.0,<0.2.0"
+      - name: Install fbf-core dependency
+        run: pip install "fbf-core[numba]"
 
       - name: Install development dependencies
         run: pip install -e ".[dev]"

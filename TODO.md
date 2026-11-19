@@ -14,3 +14,13 @@ to it. Resolving them requires a separate contract decision: either Core
 publishes an approved Tier 1/2 Part 3 entry point, or the CLI/Core boundary
 explicitly classifies Part 3 as a supported consumer surface. Until that
 decision, the violation is accepted as pre-existing technical debt.
+
+## Repository-wide Ruff check blocked by scratch scripts
+
+`ruff check src tests` passes, but `ruff check .` is blocked by pre-existing
+untracked `fix_*.py` scratch scripts at the repository root. Their ownership
+and intended disposition have not been established, so they remain untouched.
+
+Review the ownership and purpose of these scripts, then remove or relocate
+them outside the repository so repository-wide Ruff can run cleanly. Do not
+delete or move them until ownership and disposition are confirmed.

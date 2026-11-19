@@ -12,7 +12,7 @@ and presentation layer for the FIRE Backtesting Framework.
 |----------|-------|
 | Package name | `fbf-cli` |
 | Root namespace | `fbf.cli` |
-| Runtime dependencies | `fbf-core[numba]>=0.5.0,<0.6.0`, `pyyaml>=6.0` |
+| Runtime dependencies | `fbf-core[numba]`, `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
 | Console entry points | `fbf`, `sim-retire` |
 
@@ -200,19 +200,29 @@ hierarchy and environment variable gating.
 
 ---
 
-## Breaking API Changes in fbf-core
+## Internal Core Dependency
 
-When `fbf-core` changes its supported minor series, update the version pin in
-`pyproject.toml` to the compatible range. The current supported range is:
+Core, CLI, and UI are developed together and have not been published. The CLI
+declares an unpinned `fbf-core[numba]` dependency and local development uses an
+editable Core checkout:
 
 ```toml
 dependencies = [
-    "fbf-core[numba]>=0.5.0,<0.6.0",
+    "fbf-core[numba]",
     ...
 ]
 ```
 
-Then run the full CLI test suite to verify compatibility before updating the pin.
+Install Core from the sibling checkout before installing CLI development
+dependencies:
+
+```bash
+pip install -e ../fbf-core
+pip install -e ".[dev]"
+```
+
+Run the full CLI test suite against the local Core before coordinating a
+release.
 
 ---
 

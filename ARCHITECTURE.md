@@ -128,7 +128,7 @@ fbf-cli  ──depends on──►  fbf-core  ──► Python stdlib only
 
 * `fbf-core` has **zero third-party runtime dependencies**. It runs exclusively
   on the Python 3.13 standard library.
-* `fbf-cli` depends on `fbf-core[numba]>=0.5.0,<0.6.0` and `pyyaml>=6.0`.
+* `fbf-cli` depends on `fbf-core[numba]` and `pyyaml>=6.0`.
 * The dependency arrow is **strictly one-directional**. Core never imports CLI.
 
 ### 5.1 Import Law
@@ -177,9 +177,10 @@ pip install -e .
 pip install -e ".[dev]"
 ```
 
-The constraint `fbf-core[numba]>=0.5.0,<0.6.0` ensures CLI tracks the current
-minor series. Breaking Core API changes (during 0.x development) require a Core
-minor version increment.
+The `fbf-core[numba]` dependency is intentionally unpinned: Core, CLI, and UI
+are versioned and released together, and local development resolves Core from
+the sibling checkout. Breaking Core API changes are coordinated across the
+repositories before release.
 
 ---
 
