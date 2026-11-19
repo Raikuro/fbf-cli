@@ -34,7 +34,7 @@ def test_config_from_dict() -> None:
     data = {
         "database": {"path": "~/.sim-retire/config.yaml"},
         "output": {"default_format": "csv", "default_directory": "./results/"},
-        "execution": {"default_workers": 4, "max_workers": 16},
+        "execution": {"default_timeout": 4, "max_units": 16},
         "logging": {"level": "INFO", "file": "~/.sim-retire/sim-retire.log"}
     }
 
@@ -42,7 +42,7 @@ def test_config_from_dict() -> None:
 
     assert config.database["path"] == "~/.sim-retire/config.yaml"
     assert config.output["default_format"] == "csv"
-    assert config.execution["default_workers"] == 4
+    assert config.execution["default_timeout"] == 4
     assert config.logging["level"] == "INFO"
 
 
@@ -51,7 +51,7 @@ def test_config_to_dict() -> None:
     config = Configuration(
         database={"path": "test.db"},
         output={"default_format": "csv"},
-        execution={"default_workers": 4},
+        execution={"default_timeout": 4},
         logging={"level": "INFO"}
     )
 
@@ -59,7 +59,7 @@ def test_config_to_dict() -> None:
 
     assert data["database"]["path"] == "test.db"
     assert data["output"]["default_format"] == "csv"
-    assert data["execution"]["default_workers"] == 4
+    assert data["execution"]["default_timeout"] == 4
     assert data["logging"]["level"] == "INFO"
 
 
@@ -68,7 +68,7 @@ def test_config_validate() -> None:
     config = Configuration(
         database={"path": "test.db"},
         output={"default_format": "csv", "default_directory": "./results/"},
-        execution={"default_workers": 4},
+        execution={"default_timeout": 4},
         logging={"level": "INFO"}
     )
 
@@ -87,7 +87,6 @@ def test_config_validate() -> None:
     assert "database.path must be a string" in errors
     assert "output.default_format must be a string" in errors
     assert "output.default_directory must be a string" in errors
-    assert "execution.default_workers must be an integer" in errors
     assert "logging.level must be a string" in errors
 
 
@@ -151,8 +150,8 @@ output:
   default_format: csv
   default_directory: ./results/
 execution:
-  default_workers: 4
-  max_workers: 16
+  default_timeout: 4
+  max_units: 16
   timeout_seconds: 3600
 logging:
   level: INFO
@@ -229,8 +228,8 @@ output:
   default_format: csv
   default_directory: ./results/
 execution:
-  default_workers: 4
-  max_workers: 16
+  default_timeout: 4
+  max_units: 16
   timeout_seconds: 3600
 logging:
   level: INFO

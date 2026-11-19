@@ -380,7 +380,6 @@ withdrawal_policy:
         assert "study_file" in out
         assert "--target-success-rate" in out
         assert "--initial-capital" in out
-        assert "--workers" in out
         assert "--tolerance" in out
         assert "--output-dir" in out
         assert "--allocation-policy" not in out
@@ -475,25 +474,16 @@ class TestOptimizeCommandExecution:
         out = capsys.readouterr().out
         assert "Optimization Complete" in out
 
-    def test_workers_flag(
+    def test_workers_flag_is_rejected(
         self,
         tmp_path: Path,
         mock_dataset: None,
         mock_optimizer: None,
-        capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(
-            [
-                "optimize",
-                str(study_file),
-                "--workers",
-                "4",
-            ]
-        )
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Optimization Complete" in out
+        with pytest.raises(SystemExit) as excinfo:
+            main(["optimize", str(study_file), "--workers", "4"])
+        assert excinfo.value.code == 2
 
     def test_command_registered(self) -> None:
         assert "optimize" in COMMANDS
@@ -528,7 +518,7 @@ class TestOptimizeCommandExecution:
         assert "No withdrawal rate satisfies criteria" in out
 
 
-class TestOptimizeCommandBackend:
+class TestOptimizeCommandPlanDispatch:
     def _evaluator(self, tmp_path: Path) -> Any:
         from fbf.core.domain import Currency, Money
         from fbf.core.study import StudyConfiguration, load_yaml
@@ -542,17 +532,16 @@ class TestOptimizeCommandBackend:
             str(tmp_path),
             Money(Decimal("1000000"), Currency.EUR),
             Decimal("0.95"),
-            1,
         )
 
-    def test_evaluator_requests_explicit_fast_summary_backend(
+    def test_evaluator_requests_summary_grade_execution(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """Candidate evaluation requests explicit FAST summary-grade output."""
+        """Candidate evaluation requests summary-grade output."""
         from types import SimpleNamespace
 
         import fbf.core.execution as execution
@@ -563,7 +552,6 @@ class TestOptimizeCommandBackend:
             built: Any, *, options: Any = None, **kwargs: Any
         ) -> Any:
             assert options is not None
-            captured["backend"] = options.backend
             captured["materialize_timeline"] = options.materialize_timeline
             captured["summary_only"] = options.summary_only
             return SimpleNamespace(
@@ -576,7 +564,6 @@ class TestOptimizeCommandBackend:
 
         outcome = self._evaluator(tmp_path).evaluate(Decimal("0.04"))
         assert outcome.success is True
-        assert captured["backend"] is execution.ExecutionBackend.FAST
         assert captured["materialize_timeline"] is False
         assert captured["summary_only"] is True
 
@@ -587,15 +574,15 @@ class TestOptimizeCommandBackend:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The resolved backend executor is a Numba executor, not a fallback."""
+        """Execution dispatches to a Numba executor, not a fallback."""
         from types import SimpleNamespace
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
         from fbf.core.execution import NumbaSimulationExecutor
 
         captured: dict[str, Any] = {}
 
-        def _fake_sequential_execute(
+        def _fake_execute_plan(
             plan: Any, simulation_executor: Any = None, **kwargs: Any
         ) -> Any:
             captured["executor"] = simulation_executor
@@ -605,7 +592,13 @@ class TestOptimizeCommandBackend:
                 )
             )
 
-        monkeypatch.setattr(pe, "sequential_execute", _fake_sequential_execute)
+        def _fake_select_numba_executor(*args: Any, **kwargs: Any) -> Any:
+            return NumbaSimulationExecutor()
+
+        monkeypatch.setattr(execution, "execute_plan", _fake_execute_plan)
+        monkeypatch.setattr(
+            execution, "_select_numba_executor", _fake_select_numba_executor
+        )
 
         self._evaluator(tmp_path).evaluate(Decimal("0.04"))
         assert isinstance(captured["executor"], NumbaSimulationExecutor)

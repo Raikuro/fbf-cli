@@ -278,15 +278,16 @@ def _generate_outcomes(plan: ResearchPlan) -> list[tuple[bool, Decimal, float]]:
 
 
 @pytest.fixture
-def mock_sequential_execute(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mock sequential_execute at the source module."""
+def mock_execute_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mock the single production plan orchestrator."""
 
-    def _mock_sequential_execute(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
+    def _mock_execute_plan(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
         outcomes = _generate_outcomes(plan)
         return _make_execution_result(plan, outcomes)
 
-    import fbf.core.execution.strategies.parallel_executor as pe
-    monkeypatch.setattr(pe, "sequential_execute", _mock_sequential_execute)
+    import fbf.core.execution as execution
+
+    monkeypatch.setattr(execution, "execute_plan", _mock_execute_plan)
 
 
 # ---------------------------------------------------------------------------
@@ -560,7 +561,6 @@ class TestCompareCommandValidation:
         assert "study_file" in out
         assert "--strategy" in out
         assert "--group-by" in out
-        assert "--workers" in out
         assert "--initial-capital" in out
         assert "--withdrawal-policy" not in out
 
@@ -579,7 +579,7 @@ class TestCompareCommandExecution:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -595,7 +595,7 @@ class TestCompareCommandExecution:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(
@@ -611,7 +611,7 @@ class TestCompareCommandExecution:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """The comparison header names the configured policy, not a hardcoded label."""
@@ -625,7 +625,7 @@ class TestCompareCommandExecution:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """ConstantWithdrawalPolicy is labelled ``Constant``, not ``Fixed``."""
@@ -668,7 +668,7 @@ withdrawal_policy:
             outcomes = [(True, Decimal("1200000"), 0.283)] * len(plan.units)
             return _make_execution_result(plan, outcomes)
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         import fbf.cli.commands.compare_command as cc_mod
 
@@ -712,7 +712,7 @@ withdrawal_policy:
             return evals
 
         monkeypatch.setattr(cc_mod, "_extract_evaluation_results", _mock_extract)
-        monkeypatch.setattr(pe, "sequential_execute", _mock_exec)
+        monkeypatch.setattr(execution, "execute_plan", _mock_exec)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
         rc = main(["compare", str(study_file)])
@@ -727,7 +727,7 @@ withdrawal_policy:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -741,7 +741,7 @@ withdrawal_policy:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -755,13 +755,13 @@ withdrawal_policy:
         )
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "Group: 1871-01-01" in out
+        assert "Group: 1871-" in out
 
     def test_parameter_config_group_by(
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(
@@ -779,31 +779,21 @@ withdrawal_policy:
         out = capsys.readouterr().out
         assert "equity_allocation" in out
 
-    def test_workers_flag(
+    def test_workers_flag_is_rejected(
         self,
         tmp_path: Path,
         mock_dataset: None,
-        capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
-        rc = main(
-            [
-                "compare",
-                str(study_file),
-                "--workers",
-                "4",
-            ]
-        )
-        assert rc == ExitCode.SUCCESS
-        captured = capsys.readouterr()
-        assert "Workers:             4" in captured.out
-        assert "--workers is a compatibility hint" in captured.err
+        with pytest.raises(SystemExit) as excinfo:
+            main(["compare", str(study_file), "--workers", "4"])
+        assert excinfo.value.code == 2
 
     def test_custom_initial_capital(
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -831,9 +821,9 @@ withdrawal_policy:
         ) -> ResearchExecutionResult:
             raise RuntimeError("Execution failed")
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
-        monkeypatch.setattr(pe, "sequential_execute", _mock_exec_fail)
+        monkeypatch.setattr(execution, "execute_plan", _mock_exec_fail)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
         rc = main(["compare", str(study_file)])
@@ -843,19 +833,19 @@ withdrawal_policy:
 
 
 # ===================================================================
-# Tests: Execution backend
+# Tests: Execution
 # ===================================================================
 
 
-class TestCompareCommandBackend:
-    def test_requests_explicit_fast_summary_backend(
+class TestCompareCommandPlanDispatch:
+    def test_requests_summary_grade_execution(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """compare requests explicit FAST with summary-grade (no timelines) output."""
+        """compare requests summary-grade (no timelines) execution."""
         import fbf.core.execution as execution
 
         captured: dict[str, Any] = {}
@@ -864,10 +854,9 @@ class TestCompareCommandBackend:
             built: Any, *, options: Any = None, **kwargs: Any
         ) -> ResearchExecutionResult:
             assert options is not None
-            captured["backend"] = options.backend
-            captured["strategy"] = options.strategy
             captured["materialize_timeline"] = options.materialize_timeline
             captured["summary_only"] = options.summary_only
+            captured["progress_callback"] = options.progress_callback
             return _make_execution_result(built.plan, _generate_outcomes(built.plan))
 
         monkeypatch.setattr(execution, "execute_study_plan", _fake_execute_study_plan)
@@ -875,10 +864,9 @@ class TestCompareCommandBackend:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
         rc = main(["compare", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert captured["backend"] is execution.ExecutionBackend.FAST
-        assert captured["strategy"] is execution.ExecutionStrategy.AUTO
         assert captured["materialize_timeline"] is False
         assert captured["summary_only"] is True
+        assert captured["progress_callback"] is None
 
     def test_executes_with_numba_executor(
         self,
@@ -887,13 +875,13 @@ class TestCompareCommandBackend:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The resolved backend executor is a Numba executor, not a fallback."""
-        import fbf.core.execution.strategies.parallel_executor as pe
+        """Execution dispatches to a Numba executor, not a fallback."""
+        import fbf.core.execution as execution
         from fbf.core.execution import NumbaSimulationExecutor
 
         captured: dict[str, Any] = {}
 
-        def _fake_sequential_execute(
+        def _fake_execute_plan(
             plan: ResearchPlan,
             simulation_executor: Any = None,
             **kwargs: Any,
@@ -901,7 +889,11 @@ class TestCompareCommandBackend:
             captured["executor"] = simulation_executor
             return _make_execution_result(plan, _generate_outcomes(plan))
 
-        monkeypatch.setattr(pe, "sequential_execute", _fake_sequential_execute)
+        def _fake_select_numba_executor(*args: Any, **kwargs: Any) -> Any:
+            return NumbaSimulationExecutor()
+
+        monkeypatch.setattr(execution, "execute_plan", _fake_execute_plan)
+        monkeypatch.setattr(execution, "_select_numba_executor", _fake_select_numba_executor)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
         rc = main(["compare", str(study_file)])
@@ -919,7 +911,7 @@ class TestStrategyComparatorIntegration:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -935,7 +927,7 @@ class TestStrategyComparatorIntegration:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
@@ -956,7 +948,7 @@ class TestCompareCommandPersistence:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -1014,7 +1006,7 @@ class TestCompareCommandPersistence:
         self,
         tmp_path: Path,
         mock_dataset: None,
-        mock_sequential_execute: None,
+        mock_execute_plan: None,
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:

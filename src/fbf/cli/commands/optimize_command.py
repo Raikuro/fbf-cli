@@ -72,13 +72,11 @@ class _SWREvaluator:
         data_dir: str | None,
         capital: Money,
         target_success_rate: Decimal,
-        workers: int,
     ) -> None:
         self._config = config
         self._data_dir = data_dir
         self._capital = capital
         self._target = target_success_rate
-        self._workers = workers
         self._iteration = 0
 
     def evaluate(self, candidate: Decimal) -> EvaluationOutcome:
@@ -87,21 +85,11 @@ class _SWREvaluator:
         candidate_config = replace(self._config, withdrawal_policy_values=(candidate,))
         built = build_study_plan(candidate_config, self._data_dir, self._capital)
 
-        from fbf.core.execution import (
-            ExecutionBackend,
-            ExecutionOptions,
-            ExecutionStrategy,
-            execute_study_plan,
-        )
+        from fbf.core.execution import ExecutionOptions, execute_study_plan
 
         result = execute_study_plan(
             built,
-            options=ExecutionOptions(
-                backend=ExecutionBackend.FAST,
-                strategy=ExecutionStrategy.AUTO,
-                workers=self._workers,
-                summary_only=True,
-            ),
+            options=ExecutionOptions(summary_only=True),
         )
 
         sim_results = result.results
@@ -151,15 +139,6 @@ class OptimizeCommand(BaseCommand):
             help="Starting portfolio value in EUR",
         )
         parser.add_argument(
-            "--workers",
-            type=int,
-            default=1,
-            help=(
-                "Compatibility hint; the FAST (Numba) backend always executes "
-                "sequentially, so a value other than 1 has no effect"
-            ),
-        )
-        parser.add_argument(
             "--tolerance",
             type=str,
             default="0.001",
@@ -203,14 +182,6 @@ class OptimizeCommand(BaseCommand):
             return ExitCode.VALIDATION_ERROR
 
         capital = Money(initial_capital, Currency.EUR)
-        workers = max(args.workers, 1)
-        if workers > 1:
-            print(
-                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
-                "backend always executes sequentially, so the requested worker "
-                "count has no effect.",
-                file=sys.stderr,
-            )
 
         # --- 1. Parse and validate YAML --------------------------------------
         study_path = Path(args.study_file)
@@ -272,7 +243,6 @@ class OptimizeCommand(BaseCommand):
             data_dir=context.data_dir,
             capital=capital,
             target_success_rate=Decimal(str(target_success_rate)),
-            workers=workers,
         )
 
         # Print optimization header
@@ -286,7 +256,6 @@ class OptimizeCommand(BaseCommand):
         )
         print(f"Target Success Rate: {target_success_rate:.1%}")
         print(f"Capital: {capital.amount:,.0f} {capital.currency.value}")
-        print(f"Workers: {workers}")
         print(f"Tolerance: {tolerance}")
         print()
 
@@ -368,21 +337,11 @@ class OptimizeCommand(BaseCommand):
                 plan_id = repo.save_plan(optimal_plan, experiment_id, persistence_context)
 
                 try:
-                    from fbf.core.execution import (
-                        ExecutionBackend,
-                        ExecutionOptions,
-                        ExecutionStrategy,
-                        execute_study_plan,
-                    )
+                    from fbf.core.execution import ExecutionOptions, execute_study_plan
 
                     optimal_result = execute_study_plan(
                         optimal_built,
-                        options=ExecutionOptions(
-                            backend=ExecutionBackend.FAST,
-                            strategy=ExecutionStrategy.AUTO,
-                            workers=workers,
-                            summary_only=True,
-                        ),
+                        options=ExecutionOptions(summary_only=True),
                     )
 
                     repo.save_execution_result(

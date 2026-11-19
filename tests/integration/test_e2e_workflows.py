@@ -217,7 +217,7 @@ class TestCompleteStudyLifecycle:
         e2e_context: PersistenceReconstructionContext,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        import fbf.core.execution.strategies.parallel_executor as _pe
+        import fbf.core.execution as _execution
 
         study = _e2e_study_yaml(tmp_path / "execute.yaml")
 
@@ -228,9 +228,9 @@ class TestCompleteStudyLifecycle:
             return make_execution_result(plan)
 
         monkeypatch = pytest.MonkeyPatch()
-        monkeypatch.setattr(_pe, "sequential_execute", _mock_execute)
+        monkeypatch.setattr(_execution, "execute_plan", _mock_execute)
         try:
-            rc = main(["run", "--workers", "1", str(study)])
+            rc = main(["run", str(study)])
         finally:
             monkeypatch.undo()
 
@@ -247,7 +247,7 @@ class TestCompleteStudyLifecycle:
         result_id = repo.find_result_by_plan(plan_id)
         assert result_id is not None
         loaded = repo.load_execution_result(plan_id, e2e_context)
-        assert len(loaded.results) == 3
+        assert len(loaded.results) == len(captured_plans[0].units)
 
     def test_list_shows_seeded_study(
         self, seeded_db: _SeededDb, cli_setup: None, capsys: pytest.CaptureFixture[str]
@@ -414,7 +414,7 @@ class TestStreamingPersistenceFailures:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         captured: dict[str, Any] = {}
         original_begin = SQLiteRepository.begin_execution
@@ -440,10 +440,10 @@ class TestStreamingPersistenceFailures:
 
         monkeypatch.setattr(SQLiteRepository, "begin_execution", capture_begin)
         monkeypatch.setattr(SQLiteRepository, "_save_simulation_result", fail_save)
-        monkeypatch.setattr(pe, "sequential_execute", fake_execute)
+        monkeypatch.setattr(execution, "execute_plan", fake_execute)
 
         study = _e2e_study_yaml(tmp_path / "append-failure.yaml")
-        rc = main(["run", "--workers", "1", str(study)])
+        rc = main(["run", str(study)])
         assert rc == ExitCode.SUCCESS
         assert "WARNING: Persistence failed" in capsys.readouterr().out
 
@@ -462,7 +462,7 @@ class TestStreamingPersistenceFailures:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         captured: dict[str, Any] = {}
         original_begin = SQLiteRepository.begin_execution
@@ -488,10 +488,10 @@ class TestStreamingPersistenceFailures:
 
         monkeypatch.setattr(SQLiteRepository, "begin_execution", capture_begin)
         monkeypatch.setattr(SQLiteRepository, "complete_execution", fail_complete)
-        monkeypatch.setattr(pe, "sequential_execute", fake_execute)
+        monkeypatch.setattr(execution, "execute_plan", fake_execute)
 
         study = _e2e_study_yaml(tmp_path / "completion-failure.yaml")
-        rc = main(["run", "--workers", "1", str(study)])
+        rc = main(["run", str(study)])
         assert rc == ExitCode.SUCCESS
         assert "WARNING: Persistence failed" in capsys.readouterr().out
 
@@ -591,7 +591,6 @@ class TestConfigLoading:
         config_path.write_text(
             "database:\n  path: test.db\n"
             "output:\n  default_format: csv\n  default_directory: ./results\n"
-            "execution:\n  default_workers: 4\n"
             "logging:\n  level: INFO\n",
             encoding="utf-8",
         )

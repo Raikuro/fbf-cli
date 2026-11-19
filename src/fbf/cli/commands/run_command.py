@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import os
-import sys
 import time
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +12,6 @@ from typing import Any
 import yaml
 from fbf.core import load_canonical_dataset
 from fbf.core.domain import Currency, Money
-from fbf.core.execution import ExecutionStrategy
 from fbf.core.persistence import (
     DuplicateStudyError,
     ExperimentIdentity,
@@ -83,33 +80,10 @@ def _format_cohort_range(cohorts: Any) -> str:
     return f"{start.year}-{end.year}"
 
 
-def _estimate_execution_time(total_units: int, workers: int) -> str:
-    """Estimate execution time based on unit count and worker count.
-
-    Uses the conservative dry-run constant (an upper bound) — live execution
-    reports an observed-throughput ETA instead. See ``_DRY_RUN_SECONDS_PER_UNIT``.
-    """
-    est_seconds = (total_units * _DRY_RUN_SECONDS_PER_UNIT) / max(workers, 1)
+def _estimate_execution_time(total_units: int) -> str:
+    """Estimate execution time from the conservative per-unit dry-run constant."""
+    est_seconds = total_units * _DRY_RUN_SECONDS_PER_UNIT
     return _format_duration(est_seconds)
-
-
-def _resolve_workers_arg(value: str) -> int:
-    """Resolve the ``--workers`` argument to an integer worker count.
-
-    Accepts ``'max'`` (case-insensitive) for every available logical CPU, or a
-    positive integer.  Raises ``ValueError`` for anything else so the CLI exits
-    with a validation error instead of passing an invalid count downstream.
-    """
-    text = value.strip()
-    if text.lower() == "max":
-        return os.cpu_count() or 1
-    try:
-        workers = int(text)
-    except ValueError:
-        raise ValueError(f"--workers must be a positive integer or 'max', got {value!r}") from None
-    if workers <= 0:
-        raise ValueError(f"--workers must be a positive integer or 'max', got {value!r}")
-    return workers
 
 
 def _print_grid_per_cell_results(
@@ -186,17 +160,6 @@ class RunCommand(BaseCommand):
             help="Output directory (default: ./results/, or output.default_directory from config)",
         )
         parser.add_argument(
-            "--workers",
-            type=str,
-            default=None,
-            help=(
-                "Compatibility hint accepted for existing scripts; the FAST "
-                "(Numba) backend always executes sequentially, so a value other "
-                "than 1 has no effect (default: config "
-                "execution.default_workers or 1)"
-            ),
-        )
-        parser.add_argument(
             "--format",
             choices=["csv", "json", "sqlite", "all"],
             default=None,
@@ -244,14 +207,6 @@ class RunCommand(BaseCommand):
 
         # --- 0. Resolve config-driven execution defaults (CLI > config > defaults) --
         config = load_configuration(context)
-        if args.workers is not None:
-            try:
-                args.workers = _resolve_workers_arg(args.workers)
-            except ValueError as exc:
-                print(f"ERROR: {exc}")
-                return ExitCode.VALIDATION_ERROR
-        else:
-            args.workers = int(config.execution.get("default_workers", 1))
         args.format = args.format or str(config.output.get("default_format", "csv"))
         args.output_dir = args.output_dir or str(
             config.output.get("default_directory", "./results/")
@@ -361,7 +316,7 @@ class RunCommand(BaseCommand):
         # --- 4. Dry-run: print plan summary and exit --------------------------
         if args.dry_run:
             cohort_range = _format_cohort_range(cohorts)
-            est_time = _estimate_execution_time(total_units, args.workers)
+            est_time = _estimate_execution_time(total_units)
             param_names = ", ".join(param_configs[0].names()) if param_configs else "none"
 
             version_suffix = f" (v{study_config.version})" if study_config.version else ""
@@ -370,26 +325,17 @@ class RunCommand(BaseCommand):
             print(f"Parameters:     {num_param_configs} (sweep: {param_names})")
             print(f"Policies:       {num_alloc} allocation x {num_withd} withdrawal")
             print(f"Total Units:    {total_units:,} simulations")
-            print(f"Estimated Time: ~{est_time} ({args.workers} workers)")
+            print(f"Estimated Time: ~{est_time}")
             print()
             print("DRY RUN — No simulations executed.")
             return ExitCode.SUCCESS
 
         # --- 5. Execute study ------------------------------------------------
-        workers = max(args.workers, 1)
 
         if args.persist_study and args.summary_only:
             print("ERROR: --summary-only cannot be combined with --persist-study")
             print("       Persisted results require full per-month timelines.")
             return ExitCode.VALIDATION_ERROR
-
-        if workers > 1:
-            print(
-                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
-                "backend always executes sequentially, so the requested worker "
-                "count has no effect.",
-                file=sys.stderr,
-            )
 
         from fbf.core.execution import ExecutionProfiler, NoOpProfiler
 
@@ -405,11 +351,10 @@ class RunCommand(BaseCommand):
         research_result: Any = None
 
         # --- 11a. Execute ----------------------------------------------------
-        # The FAST (Numba) backend is the only execution path.  Persisted runs
-        # stream the plan in cohort-aligned slices with timeline materialization;
+        # Numba is the only execution implementation. Persisted runs stream the
+        # plan in cohort-aligned slices with timeline materialization;
         # non-persisted runs execute the whole plan in one call.
         from fbf.core.execution import (
-            ExecutionBackend,
             ExecutionOptions,
             execute_study_plan,
             iter_execute_study_plan,
@@ -418,9 +363,6 @@ class RunCommand(BaseCommand):
         if is_part3:
             # Part 3 uses its own pipeline with CAPE regime aggregation.
             exec_options = ExecutionOptions(
-                backend=ExecutionBackend.FAST,
-                strategy=ExecutionStrategy.AUTO,
-                workers=workers,
                 summary_only=args.summary_only,
                 profiler=profiler,
             )
@@ -446,14 +388,11 @@ class RunCommand(BaseCommand):
             print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
             print(f"Units Run:      {len(sim_results):,}")
             print(f"Units Failed:   {failure_count:,}")
-            print("Backend:        FAST (Numba)")
+            print("Execution:      Numba")
             print(f"Execution Time: {_format_duration(elapsed)}")
             return ExitCode.SUCCESS
 
         exec_options = ExecutionOptions(
-            backend=ExecutionBackend.FAST,
-            strategy=ExecutionStrategy.AUTO,
-            workers=workers,
             summary_only=args.summary_only,
             materialize_timeline=args.persist_study,
             profiler=profiler,
@@ -571,7 +510,7 @@ class RunCommand(BaseCommand):
         print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
         print(f"Units Run:      {total_units:,}")
         print(f"Units Failed:   {failure_count:,}")
-        print("Backend:        FAST (Numba)")
+        print("Execution:      Numba")
         print(f"Execution Time: {_format_duration(elapsed)}")
 
         # --- 14. Per-cell results ---------------------------------------------

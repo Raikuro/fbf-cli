@@ -45,8 +45,7 @@ Sweeps the equity allocation across `[0.50, 0.75, 0.90]`, generating a
 ```bash
 sim-retire --data-dir examples/data run --dry-run examples/studies/sweep_equity_allocation.yaml
 
-sim-retire --data-dir examples/data run examples/studies/sweep_equity_allocation.yaml \
-  --workers 4
+sim-retire --data-dir examples/data run examples/studies/sweep_equity_allocation.yaml
 ```
 
 ### Example 3 — multi-policy comparison
@@ -58,8 +57,7 @@ The three strategies are the study's generated parameter configurations, so
 ```bash
 sim-retire --data-dir examples/data validate examples/studies/multi_policy.yaml
 
-sim-retire --data-dir examples/data run --dry-run examples/studies/multi_policy.yaml \
-  --workers 2
+sim-retire --data-dir examples/data run --dry-run examples/studies/multi_policy.yaml
 
 # Compare all three generated configurations side-by-side
 sim-retire --data-dir examples/data compare examples/studies/multi_policy.yaml
@@ -72,7 +70,7 @@ sim-retire --data-dir examples/data compare \
 
 ### Using the example configuration
 
-The example config sets `default_workers: 4` and selects CSV output:
+The example config selects CSV output:
 
 ```bash
 sim-retire --config examples/configs/config.yaml --data-dir examples/data run \

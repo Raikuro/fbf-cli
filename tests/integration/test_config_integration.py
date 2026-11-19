@@ -59,7 +59,7 @@ class TestConfigYamlParsing:
                 "default_format": "csv",
                 "default_directory": "./results",
             },
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
         )
         rc = main(["config", "validate", "--file", str(cfg)])
@@ -118,7 +118,7 @@ class TestConfigYamlParsing:
         path = tmp_path / "nulls.yaml"
         path.write_text(
             "database:\n  path: null\noutput:\n  default_format: csv\n"
-            "  default_directory: null\nexecution:\n  default_workers: 4\n"
+            "  default_directory: null\nexecution:\n  default_timeout: 4\n"
             "logging:\n  level: INFO\n",
             encoding="utf-8",
         )
@@ -146,7 +146,7 @@ class TestConfigurationValidation:
                 "default_format": "csv",
                 "default_directory": "./results",
             },
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
         )
         rc = main(["config", "validate", "--file", str(path)])
@@ -161,31 +161,13 @@ class TestConfigurationValidation:
             tmp_path / "no_out_dir.yaml",
             database={"path": "test.db"},
             output={"default_format": "csv"},
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
         )
         rc = main(["config", "validate", "--file", str(path)])
         assert rc == ExitCode.CONFIGURATION_ERROR
         out = capsys.readouterr().out
         assert "output.default_directory" in out
-
-    def test_validate_wrong_type_for_default_workers(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        path = _make_config(
-            tmp_path / "bad_workers.yaml",
-            database={"path": "test.db"},
-            output={
-                "default_format": "csv",
-                "default_directory": "./results",
-            },
-            execution={"default_workers": "eight"},
-            logging={"level": "INFO"},
-        )
-        rc = main(["config", "validate", "--file", str(path)])
-        assert rc == ExitCode.CONFIGURATION_ERROR
-        out = capsys.readouterr().out
-        assert "default_workers must be an integer" in out
 
     def test_validate_missing_logging_level(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -197,7 +179,7 @@ class TestConfigurationValidation:
                 "default_format": "csv",
                 "default_directory": "./results",
             },
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={},
         )
         rc = main(["config", "validate", "--file", str(path)])
@@ -215,7 +197,7 @@ class TestConfigurationValidation:
                 "default_format": "csv",
                 "default_directory": "./results",
             },
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
             unknown_section={"foo": "bar"},
         )
@@ -230,7 +212,7 @@ class TestConfigurationValidation:
         cfg = tmp_path / "all_errors.yaml"
         cfg.write_text(
             "database:\n  path: 123\noutput:\n"
-            "  default_format: csv\nexecution:\n  default_workers: 4\n",
+            "  default_format: csv\nexecution:\n  default_timeout: 4\n",
             encoding="utf-8",
         )
         rc = main(["config", "validate", "--file", str(cfg)])
@@ -271,13 +253,13 @@ class TestConfigValueTypes:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        rc_set = main(_config_args(cfg_path) + ["config", "set", "execution.default_workers", "12"])
+        rc_set = main(_config_args(cfg_path) + ["config", "set", "execution.default_timeout", "12"])
         assert rc_set == ExitCode.SUCCESS
 
-        rc_get = main(_config_args(cfg_path) + ["config", "get", "execution.default_workers"])
+        rc_get = main(_config_args(cfg_path) + ["config", "get", "execution.default_timeout"])
         assert rc_get == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "execution.default_workers: 12" in out
+        assert "execution.default_timeout: 12" in out
 
     def test_set_and_get_float(
         self,
@@ -321,7 +303,7 @@ class TestConfigValueTypes:
         )
         capsys.readouterr()
         assert (
-            main(_config_args(cfg_path) + ["config", "set", "execution.workers", "4"])
+            main(_config_args(cfg_path) + ["config", "set", "execution.max_units", "4"])
             == ExitCode.SUCCESS
         )
         capsys.readouterr()
@@ -332,7 +314,7 @@ class TestConfigValueTypes:
         assert "output" in out
         assert "directory: ./out" in out
         assert "execution" in out
-        assert "workers: 4" in out
+        assert "max_units: 4" in out
 
 
 # ===================================================================
@@ -447,7 +429,7 @@ class TestConfigCliInteraction:
                 "default_format": "csv",
                 "default_directory": "./results",
             },
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
         )
         rc = main(["--config", str(cfg), "config", "validate", "--file", str(cfg)])
@@ -583,7 +565,7 @@ class TestConfigEdgeCases:
             tmp_path / "minimal.yaml",
             database={"path": "x"},
             output={"default_format": "x", "default_directory": "x"},
-            execution={"default_workers": 1},
+            execution={"default_timeout": 1},
             logging={"level": "x"},
         )
         rc = main(["config", "validate", "--file", str(path)])
@@ -598,7 +580,7 @@ class TestConfigEdgeCases:
         path.write_text(
             "database:\n  path: test.db\n"
             "output:\n  default_format: csv\n  default_directory: ./r\n"
-            "execution:\n  default_workers: 4\n"
+            "execution:\n  default_timeout: 4\n"
             "logging:\n  level: INFO\n",
             encoding="utf-8",
         )
@@ -632,7 +614,8 @@ class TestConfigPrecedenceAndIsolation:
         rc = main(["--config", str(nonexistent), "run", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "(1 workers)" in out
+        assert "Estimated Time:" in out
+        assert "workers" not in out
 
     def test_precedence_config_over_defaults(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -640,7 +623,7 @@ class TestConfigPrecedenceAndIsolation:
         """2. Config value present + no CLI value -> config value wins over default."""
         cfg = _make_config(
             tmp_path / "custom_config.yaml",
-            execution={"default_workers": 8},
+            execution={"default_timeout": 8},
             output={"default_format": "json", "default_directory": "./custom_out"},
         )
         study = tmp_path / "study.yaml"
@@ -656,7 +639,7 @@ class TestConfigPrecedenceAndIsolation:
         rc = main(["--config", str(cfg), "run", "--dry-run", str(study)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "(8 workers)" in out
+        assert "DRY RUN" in out
 
     def test_precedence_cli_over_config(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -664,7 +647,7 @@ class TestConfigPrecedenceAndIsolation:
         """3. CLI value present + config value present -> CLI value wins."""
         cfg = _make_config(
             tmp_path / "custom_config.yaml",
-            execution={"default_workers": 8},
+            execution={"default_timeout": 8},
         )
         study = tmp_path / "study.yaml"
         study.write_text(
@@ -676,17 +659,16 @@ class TestConfigPrecedenceAndIsolation:
             encoding="utf-8",
         )
         patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-        rc = main(["--config", str(cfg), "run", "--workers", "4", "--dry-run", str(study)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "(4 workers)" in out
+        with pytest.raises(SystemExit) as excinfo:
+            main(["--config", str(cfg), "run", "--workers", "4", "--dry-run", str(study)])
+        assert excinfo.value.code == 2
 
     def test_explicit_config_file_isolation(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """4. Explicit --config FILE -> values come from that file."""
-        cfg1 = _make_config(tmp_path / "cfg1.yaml", execution={"default_workers": 8})
-        cfg2 = _make_config(tmp_path / "cfg2.yaml", execution={"default_workers": 2})
+        cfg1 = _make_config(tmp_path / "cfg1.yaml", execution={"default_timeout": 8})
+        cfg2 = _make_config(tmp_path / "cfg2.yaml", execution={"default_timeout": 2})
         study = tmp_path / "study.yaml"
         study.write_text(
             "metadata:\n  name: T\n"
@@ -701,12 +683,12 @@ class TestConfigPrecedenceAndIsolation:
         rc1 = main(["--config", str(cfg1), "run", "--dry-run", str(study)])
         assert rc1 == ExitCode.SUCCESS
         out1 = capsys.readouterr().out
-        assert "(8 workers)" in out1
+        assert "DRY RUN" in out1
 
         rc2 = main(["--config", str(cfg2), "run", "--dry-run", str(study)])
         assert rc2 == ExitCode.SUCCESS
         out2 = capsys.readouterr().out
-        assert "(2 workers)" in out2
+        assert "DRY RUN" in out2
 
     def test_config_subcommands_operate_on_selected_file(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -717,23 +699,23 @@ class TestConfigPrecedenceAndIsolation:
             cfg,
             database={"path": "db.sqlite"},
             output={"default_format": "csv", "default_directory": "./res"},
-            execution={"default_workers": 4},
+            execution={"default_timeout": 4},
             logging={"level": "INFO"},
         )
 
         # set
-        rc_set = main(["--config", str(cfg), "config", "set", "execution.default_workers", "16"])
+        rc_set = main(["--config", str(cfg), "config", "set", "execution.default_timeout", "16"])
         assert rc_set == ExitCode.SUCCESS
 
         # get
-        rc_get = main(["--config", str(cfg), "config", "get", "execution.default_workers"])
+        rc_get = main(["--config", str(cfg), "config", "get", "execution.default_timeout"])
         assert rc_get == ExitCode.SUCCESS
-        assert "execution.default_workers: 16" in capsys.readouterr().out
+        assert "execution.default_timeout: 16" in capsys.readouterr().out
 
         # list
         rc_list = main(["--config", str(cfg), "config", "list"])
         assert rc_list == ExitCode.SUCCESS
-        assert "default_workers: 16" in capsys.readouterr().out
+        assert "default_timeout: 16" in capsys.readouterr().out
 
         # validate
         rc_val = main(["--config", str(cfg), "config", "validate"])
@@ -742,15 +724,15 @@ class TestConfigPrecedenceAndIsolation:
 
     def test_second_config_file_remains_untouched(self, tmp_path: Path) -> None:
         """6. A second config file remains untouched when another file is explicitly selected."""
-        cfg1 = _make_config(tmp_path / "cfg1.yaml", execution={"default_workers": 2})
-        cfg2 = _make_config(tmp_path / "cfg2.yaml", execution={"default_workers": 5})
+        cfg1 = _make_config(tmp_path / "cfg1.yaml", execution={"default_timeout": 2})
+        cfg2 = _make_config(tmp_path / "cfg2.yaml", execution={"default_timeout": 5})
 
         initial_content_cfg2 = cfg2.read_text(encoding="utf-8")
 
-        rc = main(["--config", str(cfg1), "config", "set", "execution.default_workers", "10"])
+        rc = main(["--config", str(cfg1), "config", "set", "execution.default_timeout", "10"])
         assert rc == ExitCode.SUCCESS
 
         assert cfg2.read_text(encoding="utf-8") == initial_content_cfg2
-        val = yaml.safe_load(cfg1.read_text(encoding="utf-8"))["execution"]["default_workers"]
+        val = yaml.safe_load(cfg1.read_text(encoding="utf-8"))["execution"]["default_timeout"]
         assert val == 10
 

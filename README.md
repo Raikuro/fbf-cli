@@ -38,7 +38,7 @@ pip install fbf-cli          # installs fbf-core and pyyaml automatically
 ### Requirements
 
 * Python ≥ 3.13
-* `fbf-core >= 0.1.0, < 0.2.0`
+* `fbf-core[numba] >= 0.5.0, < 0.6.0`
 * `pyyaml >= 6.0`
 
 ---

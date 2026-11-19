@@ -202,15 +202,6 @@ class CompareCommand(BaseCommand):
             help="Grouping dimension for strategy comparison",
         )
         parser.add_argument(
-            "--workers",
-            type=int,
-            default=1,
-            help=(
-                "Compatibility hint; the FAST (Numba) backend always executes "
-                "sequentially, so a value other than 1 has no effect"
-            ),
-        )
-        parser.add_argument(
             "--initial-capital",
             type=str,
             default="1000000",
@@ -228,7 +219,6 @@ class CompareCommand(BaseCommand):
             return ExitCode.VALIDATION_ERROR
 
         capital = Money(initial_capital, Currency.EUR)
-        workers = max(args.workers, 1)
 
         constraints: list[tuple[str, Any]] = []
         for raw in args.strategies or []:
@@ -291,34 +281,15 @@ class CompareCommand(BaseCommand):
         print(f"Strategies:          {len(configs_by_key)} (generated parameter configurations)")
         print(f"Withdrawal Policy:   {withdrawal_label} {float(withdrawal_rate_val) * 100:.0f}%")
         print(f"Group By:            {args.group_by}")
-        print(f"Workers:             {workers}")
         print()
-
-        if workers > 1:
-            print(
-                "NOTE: --workers is a compatibility hint; the FAST (Numba) "
-                "backend always executes sequentially, so the requested worker "
-                "count has no effect.",
-                file=sys.stderr,
-            )
 
         start_time = time.perf_counter()
         try:
-            from fbf.core.execution import (
-                ExecutionBackend,
-                ExecutionOptions,
-                ExecutionStrategy,
-                execute_study_plan,
-            )
+            from fbf.core.execution import ExecutionOptions, execute_study_plan
 
             result = execute_study_plan(
                 built,
-                options=ExecutionOptions(
-                    backend=ExecutionBackend.FAST,
-                    strategy=ExecutionStrategy.AUTO,
-                    workers=workers,
-                    summary_only=True,
-                ),
+                options=ExecutionOptions(summary_only=True),
             )
         except Exception as exc:
             elapsed = time.perf_counter() - start_time

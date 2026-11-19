@@ -91,8 +91,7 @@ class TestCliValidatePerformance:
                 {
                     "database": {"path": "test.db"},
                     "output": {"default_format": "csv", "default_directory": "./out"},
-                    "execution": {"default_workers": 4},
-                    "logging": {"level": "INFO"},
+                                "logging": {"level": "INFO"},
                 },
                 default_flow_style=False,
             ),
@@ -146,8 +145,7 @@ class TestCliConfigPerformance:
                 {
                     "database": {"path": "t.db"},
                     "output": {"default_format": "csv", "default_directory": "./r"},
-                    "execution": {"default_workers": 4},
-                    "logging": {"level": "INFO"},
+                                "logging": {"level": "INFO"},
                 },
                 default_flow_style=False,
             ),

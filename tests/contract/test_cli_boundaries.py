@@ -55,8 +55,6 @@ _ALLOWED_TEST_TIER3_MODULES = {
     "fbf.core.execution.pipeline.simulation",
     "fbf.core.execution.pipeline.simulation_context",
     "fbf.core.execution.result",
-    # Strategy execution seam used to capture the resolved backend executor.
-    "fbf.core.execution.strategies.parallel_executor",
     # SWR optimizer internals exercised by the optimize command tests.
     "fbf.core.optimization.swr_optimizer",
     # Persistence round-trip fixtures, schema assertions, and error mapping.

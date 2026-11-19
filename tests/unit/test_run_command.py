@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -16,7 +15,7 @@ from fbf.core.execution.result import ResearchExecutionResult
 from fbf.core.study.plan import ResearchPlan
 
 from fbf.cli.commands import COMMANDS
-from fbf.cli.commands.run_command import RunCommand, _resolve_workers_arg
+from fbf.cli.commands.run_command import RunCommand
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 from tests.fixtures.cli_harness import patch_cli_dataset
@@ -268,7 +267,6 @@ withdrawal_policy:
         assert "run" in out.lower()
         assert "study_file" in out
         assert "--dry-run" in out
-        assert "--workers" in out
         assert "--equity-allocation" not in out
         assert "--withdrawal-rate" not in out
         assert "--horizon-years" not in out
@@ -303,62 +301,6 @@ withdrawal_policy:
         out = capsys.readouterr().out
         assert "No Version Study" in out
         assert "DRY RUN" in out
-
-
-class TestRunCommandWorkers:
-    def test_workers_1_dry_run(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--dry-run", "--workers", "1", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "DRY RUN" in out
-
-    def test_workers_4_dry_run(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--dry-run", "--workers", "4", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "DRY RUN" in out
-
-
-class TestResolveWorkersArg:
-    """Direct unit tests for the CLI ``--workers`` value resolver."""
-
-    def test_max_resolves_to_every_logical_cpu(self) -> None:
-        assert _resolve_workers_arg("max") == (os.cpu_count() or 1)
-
-    def test_max_is_case_insensitive(self) -> None:
-        assert _resolve_workers_arg("MAX") == (os.cpu_count() or 1)
-        assert _resolve_workers_arg("  Max ") == (os.cpu_count() or 1)
-
-    def test_positive_integer_passes_through(self) -> None:
-        assert _resolve_workers_arg("1") == 1
-        assert _resolve_workers_arg("16") == 16
-        assert _resolve_workers_arg(" 8 ") == 8
-
-    def test_zero_and_negative_integers_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            _resolve_workers_arg("0")
-        with pytest.raises(ValueError):
-            _resolve_workers_arg("-1")
-
-    def test_non_numeric_values_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            _resolve_workers_arg("abc")
-        with pytest.raises(ValueError):
-            _resolve_workers_arg("")
-        with pytest.raises(ValueError):
-            _resolve_workers_arg("3.5")
 
 
 class TestRunCommandEdgeCases:
@@ -476,13 +418,13 @@ def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> Research
     )
 
 
-class TestExecutionModeSelection:
-    """The CLI has a single execution engine: the FAST (Numba) backend.
+class TestExecutionDispatch:
+    """The CLI has a single execution engine: Numba.
 
-    Every ``run`` dispatches through ``execute_study_plan`` with an explicit
-    ``ExecutionBackend.FAST`` and ``ExecutionStrategy.AUTO``; the removed
-    execution-mode flags (``--reference``, ``--fast-path``, ``--validate``)
-    are no longer accepted."""
+    Every ``run`` dispatches through ``execute_study_plan`` without execution
+    backend or strategy selectors; the removed execution-mode flags
+    (``--reference``, ``--fast-path``, ``--validate``) are no longer accepted.
+    """
 
     def _capture_execution(
         self, monkeypatch: pytest.MonkeyPatch, capture: dict[str, object]
@@ -498,47 +440,39 @@ class TestExecutionModeSelection:
             **kwargs: object,
         ) -> ResearchExecutionResult:
             assert options is not None
-            capture["backend"] = options.backend
-            capture["strategy"] = options.strategy
-            capture["workers"] = options.workers
+            capture["options"] = options
             plan = built.plan
             return _make_fake_executor_result(plan, **kwargs)
 
         monkeypatch.setattr(execution, "execute_study_plan", fake_execute_study_plan)
 
-    def test_default_single_horizon_plan_uses_fast_backend(
+    def test_default_single_horizon_plan_dispatches_through_execute_study_plan(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A single-config, single-horizon plan routes through the FAST backend."""
-        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
-
+        """A single-config, single-horizon plan dispatches to execution."""
         capture: dict[str, object] = {}
         self._capture_execution(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_SINGLE_UNIT_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert capture["backend"] is ExecutionBackend.FAST
-        assert capture["strategy"] is ExecutionStrategy.AUTO
+        assert "options" in capture
 
-    def test_default_derivable_grid_uses_fast_backend(
+    def test_default_derivable_grid_dispatches_through_execute_study_plan(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A multi-horizon grid routes through the FAST backend."""
-        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
-
+        """A multi-horizon grid dispatches to execution."""
         capture: dict[str, object] = {}
         self._capture_execution(monkeypatch, capture)
         study_file = _write_yaml(tmp_path / "grid.yaml", _VALID_GRID_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
-        assert capture["backend"] is ExecutionBackend.FAST
-        assert capture["strategy"] is ExecutionStrategy.AUTO
+        assert "options" in capture
 
     @pytest.mark.parametrize("flag", ["--reference", "--fast-path", "--validate"])
     def test_removed_execution_mode_flags_are_rejected(
@@ -553,27 +487,16 @@ class TestExecutionModeSelection:
             main(["run", flag, "--no-persist", str(study_file)])
         assert excinfo.value.code == 2
 
-    def test_workers_flag_is_compatibility_hint(
+    def test_workers_flag_is_rejected(
         self,
         tmp_path: Path,
         mock_dataset: None,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """--workers is forwarded as a hint and emits a stderr NOTE when > 1."""
-        from fbf.core.execution import ExecutionBackend, ExecutionStrategy
-
-        capture: dict[str, object] = {}
-        self._capture_execution(monkeypatch, capture)
+        """Worker selection is not part of the CLI surface."""
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(
-            ["run", "--workers", "3", "--no-persist", str(study_file)]
-        )
-        assert rc == ExitCode.SUCCESS
-        assert capture["backend"] is ExecutionBackend.FAST
-        assert capture["strategy"] is ExecutionStrategy.AUTO
-        assert capture["workers"] == 3
-        assert "--workers is a compatibility hint" in capsys.readouterr().err
+        with pytest.raises(SystemExit) as excinfo:
+            main(["run", "--workers", "3", "--no-persist", str(study_file)])
+        assert excinfo.value.code == 2
 
 
 class TestMissingNumba:
@@ -587,7 +510,7 @@ class TestMissingNumba:
         """A missing Numba runtime fails loudly and never falls back.
 
         The test isolates itself from the installed Numba environment by
-        blocking the lazy ``import numba`` inside backend selection, so it is
+        blocking the lazy ``import numba`` during executor selection, so it is
         deterministic regardless of whether Numba is installed.
         """
         import builtins
@@ -607,7 +530,7 @@ class TestMissingNumba:
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.ERROR
         out = capsys.readouterr().out
-        assert "FAST backend requires the optional Numba dependency" in out
+        assert "Execution requires the optional Numba dependency" in out
         assert "pip install fbf-core[numba]" in out
 
 
@@ -623,27 +546,27 @@ class TestPersistenceControls:
         assert rc == ExitCode.VALIDATION_ERROR
         assert "--summary-only" in capsys.readouterr().out
 
-    def test_no_persist_reports_fast_backend(
+    def test_no_persist_reports_numba_execution(
         self,
         tmp_path: Path,
         mock_dataset: None,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The completion summary reports the FAST backend."""
+        """The completion summary reports Numba execution."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         repo_cls = unittest.mock.Mock()
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
+        monkeypatch.setattr(execution, "execute_plan", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
         rc = main(["run", "--no-persist", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "Backend:        FAST (Numba)" in out
+        assert "Execution:      Numba" in out
         repo_cls.assert_not_called()
 
     def test_no_persist_skips_database(
@@ -656,7 +579,6 @@ class TestPersistenceControls:
         import unittest.mock
 
         import fbf.core.execution as execution
-        from fbf.core.execution import ExecutionBackend
 
         repo_cls = unittest.mock.Mock()
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
@@ -667,7 +589,7 @@ class TestPersistenceControls:
             built: Any, *, options: Any = None, **kwargs: Any
         ) -> ResearchExecutionResult:
             assert options is not None
-            captured["backend"] = options.backend
+            captured["summary_only"] = options.summary_only
             return _make_fake_executor_result(built.plan, **kwargs)
 
         monkeypatch.setattr(execution, "execute_study_plan", _fake_execute_study_plan)
@@ -677,7 +599,7 @@ class TestPersistenceControls:
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "Units Run:" in out
-        assert captured["backend"] is ExecutionBackend.FAST
+        assert captured["summary_only"] is True
         repo_cls.assert_not_called()
 
     def test_default_persists(
@@ -689,7 +611,7 @@ class TestPersistenceControls:
     ) -> None:
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         attempt = unittest.mock.Mock()
         attempt.result_id = "res-1"
@@ -703,10 +625,10 @@ class TestPersistenceControls:
         repo.append_execution_slice.return_value = attempt
         repo_cls.return_value = repo
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
+        monkeypatch.setattr(execution, "execute_plan", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--workers", "1", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.SUCCESS
         repo_cls.assert_called_once()
         repo.save_experiment.assert_called_once()
@@ -755,7 +677,7 @@ class TestPersistenceControls:
         monkeypatch.setattr(execution, "iter_execute_study_plan", fake_iter)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--workers", "1", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.SUCCESS
         assert captured["materialize_timeline"] is True
         assert captured["summary_only"] is False
@@ -771,7 +693,7 @@ class TestPersistenceControls:
         ``Persistence failed`` warning, and still exits SUCCESS."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
         from fbf.core.persistence.studies.sqlite.errors import DuplicateStudyError
 
         repo = unittest.mock.Mock()
@@ -780,10 +702,10 @@ class TestPersistenceControls:
         )
         repo_cls = unittest.mock.Mock(return_value=repo)
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
+        monkeypatch.setattr(execution, "execute_plan", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--workers", "1", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.SUCCESS
         captured = capsys.readouterr()
         assert "WARNING: Persistence failed" not in captured.out + captured.err
@@ -800,7 +722,7 @@ class TestPersistenceControls:
         """A plan larger than the slice target appends contiguous slices."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         patch_cli_dataset(monkeypatch, tmp_path, _make_dataset(1200))
 
@@ -815,7 +737,7 @@ class TestPersistenceControls:
         repo.append_execution_slice.return_value = attempt
         repo_cls = unittest.mock.Mock(return_value=repo)
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "parallel_execute", _make_fake_executor_result)
+        monkeypatch.setattr(execution, "execute_plan", _make_fake_executor_result)
 
         yaml_content = """\
 metadata:
@@ -833,7 +755,7 @@ withdrawal_policy:
   withdrawal_rate: [0.04]
 """
         study_file = _write_yaml(tmp_path / "study.yaml", yaml_content)
-        rc = main(["run", "--workers", "2", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.SUCCESS
         calls = repo.append_execution_slice.call_args_list
         assert len(calls) >= 2
@@ -859,7 +781,7 @@ withdrawal_policy:
         """An append failure is reported but does not discard the execution."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         attempt = unittest.mock.Mock()
         attempt.result_id = "res-1"
@@ -872,10 +794,10 @@ withdrawal_policy:
         repo.append_execution_slice.side_effect = RuntimeError("disk full")
         repo_cls = unittest.mock.Mock(return_value=repo)
         monkeypatch.setattr("fbf.cli.commands.run_command.SQLiteRepository", repo_cls)
-        monkeypatch.setattr(pe, "sequential_execute", _make_fake_executor_result)
+        monkeypatch.setattr(execution, "execute_plan", _make_fake_executor_result)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--workers", "1", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
         assert "WARNING: Persistence failed" in out
@@ -891,7 +813,7 @@ withdrawal_policy:
         """A failed execution transitions the in-flight attempt to failed."""
         import unittest.mock
 
-        import fbf.core.execution.strategies.parallel_executor as pe
+        import fbf.core.execution as execution
 
         attempt = unittest.mock.Mock()
         attempt.result_id = "res-1"
@@ -907,10 +829,10 @@ withdrawal_policy:
         def _boom(plan: ResearchPlan, **kwargs: object) -> ResearchExecutionResult:
             raise RuntimeError("engine exploded")
 
-        monkeypatch.setattr(pe, "sequential_execute", _boom)
+        monkeypatch.setattr(execution, "execute_plan", _boom)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["run", "--workers", "1", str(study_file)])
+        rc = main(["run", str(study_file)])
         assert rc == ExitCode.ERROR
         repo.fail_execution.assert_called_once()
         repo.complete_execution.assert_not_called()

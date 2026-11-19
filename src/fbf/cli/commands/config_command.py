@@ -93,9 +93,6 @@ class Configuration:
         if not isinstance(self.output.get("default_directory"), str):
             errors.append("output.default_directory must be a string")
 
-        if not isinstance(self.execution.get("default_workers"), int):
-            errors.append("execution.default_workers must be an integer")
-
         if not isinstance(self.logging.get("level"), str):
             errors.append("logging.level must be a string")
 

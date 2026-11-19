@@ -12,8 +12,5 @@ output:
   default_format: csv
   default_directory: ./results/
 
-execution:
-  default_workers: 4
-
 logging:
   level: INFO

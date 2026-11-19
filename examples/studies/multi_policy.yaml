@@ -9,7 +9,6 @@
 # Validate and run:
 #   sim-retire --data-dir examples/data validate examples/studies/multi_policy.yaml
 #   sim-retire --data-dir examples/data run --dry-run examples/studies/multi_policy.yaml \
-#     --workers 2
 
 metadata:
   name: "Multi-Policy Comparison"

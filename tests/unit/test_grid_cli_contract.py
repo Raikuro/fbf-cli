@@ -67,35 +67,35 @@ def grid_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _run(path: Path, *flags: str) -> int:
-    return main(["run", *flags, "--workers", "1", "--no-persist", "--summary-only", str(path)])
+    return main(["run", *flags, "--no-persist", "--summary-only", str(path)])
 
 
-def test_grid_prints_backend_and_per_cell(
+def test_grid_prints_execution_and_per_cell(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
-    assert "Backend:        FAST (Numba)" in output
+    assert "Execution:      Numba" in output
     assert "Per-Cell Results (grid):" in output
     assert "horizon_years=3" in output and "horizon_years=4" in output
 
 
-def test_default_grid_reports_fast_backend(
+def test_default_grid_reports_numba_execution(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
-    assert "Backend:        FAST (Numba)" in output
+    assert "Execution:      Numba" in output
     assert "Per-Cell Results (grid):" in output
 
 
-def test_default_single_horizon_reports_fast_backend(
+def test_default_single_horizon_reports_numba_execution(
     grid_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     grid_file.write_text(_SINGLE_YAML, encoding="utf-8")
     assert _run(grid_file) == ExitCode.SUCCESS
     output = capsys.readouterr().out
-    assert "Backend:        FAST (Numba)" in output
+    assert "Execution:      Numba" in output
 
 
 def test_grid_cell_layout_keeps_ern_axes_first(

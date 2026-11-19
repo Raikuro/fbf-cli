@@ -12,7 +12,7 @@ and presentation layer for the FIRE Backtesting Framework.
 |----------|-------|
 | Package name | `fbf-cli` |
 | Root namespace | `fbf.cli` |
-| Runtime dependencies | `fbf-core>=0.1.0,<0.2.0`, `pyyaml>=6.0` |
+| Runtime dependencies | `fbf-core[numba]>=0.5.0,<0.6.0`, `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
 | Console entry points | `fbf`, `sim-retire` |
 
@@ -49,7 +49,7 @@ and presentation layer for the FIRE Backtesting Framework.
 | Domain types | `from fbf.core.domain.model.money import Money, Currency` |
 | Policy types | `from fbf.core.domain.policies import ...` |
 | Persistence | `from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository` |
-| Execution strategies | `from fbf.core.execution.strategies.parallel_executor import parallel_execute` |
+| Plan orchestration | `from fbf.core.execution import execute_plan` |
 | Study internals | **Forbidden** — use `fbf.core.study` facade exports instead |
 
 ### Test-level Tier-3 access
@@ -202,12 +202,12 @@ hierarchy and environment variable gating.
 
 ## Breaking API Changes in fbf-core
 
-When `fbf-core` releases a new minor version (e.g. `0.1.x` → `0.2.0`), update
-the version pin in `pyproject.toml`:
+When `fbf-core` changes its supported minor series, update the version pin in
+`pyproject.toml` to the compatible range. The current supported range is:
 
 ```toml
 dependencies = [
-    "fbf-core>=0.2.0,<0.3.0",
+    "fbf-core[numba]>=0.5.0,<0.6.0",
     ...
 ]
 ```

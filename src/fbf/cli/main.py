@@ -15,7 +15,7 @@ def _get_version() -> str:
     try:
         return version("retirement-simulator")
     except Exception:
-        return "0.1.0"
+        return "0.2.0"
 
 
 def _build_parser() -> argparse.ArgumentParser:

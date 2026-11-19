@@ -21,20 +21,6 @@ requires a new decision.
 
 ---
 
-## Conservative Worker-Count Default
-
-**Decision:** Implicit worker default is `min(8, os.cpu_count() or 1)` instead
-of all logical CPUs.
-
-**Why:** Auto-scaling to every CPU was aggressive for research workloads.
-
-**Alternatives rejected:** Auto-scaling to all CPUs.
-
-**Consequence:** Explicit overrides (`--workers N`) bypass this. The
-configuration file may set a different default.
-
----
-
 ## Compare and Optimize Persist Summary-Grade Results
 
 **Decision:** `compare` and `optimize` persist aggregate execution
@@ -42,7 +28,7 @@ statistics (success/failure counts, final wealth, drawdown) without per-month
 timelines. `run --persist-study` is the only command that materializes and
 stores full per-month timelines.
 
-**Why:** The single FAST (Numba) backend produces empty timelines unless
+**Why:** The single Numba execution path produces empty timelines unless
 timeline materialization is explicitly requested, and both commands render
 only aggregate metrics. No CLI consumer (`list`, `export`) reads per-month
 timelines from a stored comparison or optimization. Requesting whole-plan

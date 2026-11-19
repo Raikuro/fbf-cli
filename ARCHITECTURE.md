@@ -46,10 +46,8 @@ There is **no umbrella `fbf/.git`** and no monorepo layer.
 
   Statistics accumulation is a post-pipeline concern handled by
   `SimulationStatisticsBuilder` after the simulation loop completes.
-* **Closed-form fast path** — analytical recurrence for constant-policy studies,
-  validated to be bit-exact against the reference pipeline.
-* **Multi-horizon execution strategies** — parallel execution, reference execution
-  for historical datasets, and closed-form fast path for constant-policy studies.
+* **Numba execution** — JIT-compiled kernels with horizon derivation and a
+  shared growth-factor cache.
 * **Study planning** — cohort generation, parameter sweeps, experiment
   definitions.
 * **SWR optimisation** — binary-search solver for maximum safe withdrawal rates.
@@ -130,7 +128,7 @@ fbf-cli  ──depends on──►  fbf-core  ──► Python stdlib only
 
 * `fbf-core` has **zero third-party runtime dependencies**. It runs exclusively
   on the Python 3.13 standard library.
-* `fbf-cli` depends on `fbf-core>=0.1.0,<0.2.0` and `pyyaml>=6.0`.
+* `fbf-cli` depends on `fbf-core[numba]>=0.5.0,<0.6.0` and `pyyaml>=6.0`.
 * The dependency arrow is **strictly one-directional**. Core never imports CLI.
 
 ### 5.1 Import Law
@@ -179,9 +177,9 @@ pip install -e .
 pip install -e ".[dev]"
 ```
 
-The constraint `fbf-core>=0.1.0,<0.2.0` ensures CLI tracks the current minor
-series. Breaking Core API changes (during 0.x development) require a Core minor
-version increment.
+The constraint `fbf-core[numba]>=0.5.0,<0.6.0` ensures CLI tracks the current
+minor series. Breaking Core API changes (during 0.x development) require a Core
+minor version increment.
 
 ---
 
