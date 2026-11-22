@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -37,6 +38,7 @@ from fbf.cli.commands.compare_command import (
     _canonical_param_key,
     _config_matches,
     _extract_evaluation_results,
+    _format_metric,
     _parse_strategy_filter,
 )
 from fbf.cli.error_handling import ExitCode
@@ -86,7 +88,7 @@ _ASSET = AssetClass(id="test", name="Test", description="")
 def _make_simulation_result(
     success: bool,
     final_wealth: Decimal,
-    max_drawdown: float = 0.0,
+    max_drawdown: float | None = 0.0,
 ) -> SimulationResult:
     return SimulationResult(
         timeline=SimulationTimeline(monthly_results=()),
@@ -153,7 +155,7 @@ def _make_research_plan(
 
 def _make_execution_result(
     plan: ResearchPlan,
-    outcomes: list[tuple[bool, Decimal, float]],
+    outcomes: Sequence[tuple[bool, Decimal, float | None]],
 ) -> ResearchExecutionResult:
     contexts = []
     for unit in plan.units:
@@ -423,6 +425,22 @@ class TestExtractEvaluationResults:
             "equity_allocation=0.75", plan, result, _configs_by_key()
         )
         assert evaluations[0].metrics["max_drawdown"] == Decimal("0.283")
+
+    def test_unavailable_max_drawdown_preserved_as_none(self) -> None:
+        plan = _make_research_plan([Decimal("0.75")])
+        outcomes: list[tuple[bool, Decimal, float | None]] = [
+            (True, Decimal("1000000"), None)
+        ]
+        result = _make_execution_result(plan, outcomes)
+        evaluations = _extract_evaluation_results(
+            "equity_allocation=0.75", plan, result, _configs_by_key()
+        )
+        assert evaluations[0].metrics["max_drawdown"] is None
+
+    def test_format_unavailable_metric_is_na(self) -> None:
+        assert _format_metric("max_drawdown", None) == "N/A"
+        assert _format_metric("success_rate", None) == "N/A"
+        assert _format_metric("final_wealth", None) == "N/A"
 
     def test_provenance_contains_cohort(self) -> None:
         plan = _make_research_plan([Decimal("0.75")])

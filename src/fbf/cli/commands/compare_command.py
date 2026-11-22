@@ -91,13 +91,18 @@ def _extract_evaluation_results(
         if key not in configs_by_key:
             continue
         success_val = Decimal("1") if sim_result.statistics.success else Decimal("0")
+        max_drawdown = sim_result.statistics.max_drawdown
         evaluations.append(
             EvaluationResult(
                 label=label,
                 metrics={
                     "success_rate": success_val,
                     "final_wealth": sim_result.statistics.final_wealth.amount,
-                    "max_drawdown": Decimal(str(sim_result.statistics.max_drawdown)),
+                    "max_drawdown": (
+                        Decimal(str(max_drawdown))
+                        if max_drawdown is not None
+                        else None
+                    ),
                 },
                 provenance={
                     "cohort": [unit.cohort.id or unit.cohort.start_date.isoformat()],
@@ -120,7 +125,9 @@ def _format_duration(seconds: float) -> str:
     return f"{hours}h {minutes}m {secs}s"
 
 
-def _format_metric(key: str, value: Decimal) -> str:
+def _format_metric(key: str, value: Decimal | None) -> str:
+    if value is None:
+        return "N/A"
     if key == "success_rate":
         return f"{float(value) * 100:.1f}%"
     elif key == "final_wealth":
@@ -170,7 +177,7 @@ def _print_report(report: StrategyComparisonReport) -> None:
                 label.ljust(11),
             ]
             for m in metrics_in_order:
-                val = metrics_data.get(m, Decimal("0"))
+                val = metrics_data.get(m)
                 row.append(_format_metric(m, val).rjust(13))
             print(" \u2502 ".join(row))
         print()
