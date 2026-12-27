@@ -36,7 +36,7 @@ from fbf.core.persistence import (
 )
 from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml
 
-from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.commands.base import BaseCommand, ExecutionContext, require_data_dir
 from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_DB_PATH = "~/.sim-retire/studies.db"
@@ -69,7 +69,7 @@ class _SWREvaluator:
     def __init__(
         self,
         config: StudyConfiguration,
-        data_dir: str | None,
+        data_dir: str,
         capital: Money,
         target_success_rate: Decimal,
     ) -> None:
@@ -232,7 +232,8 @@ class OptimizeCommand(BaseCommand):
 
         # --- 4. Validate plan buildability (dataset + cohort feasibility) -----
         try:
-            build_study_plan(study_config, context.data_dir, capital)
+            data_dir = require_data_dir(context)
+            build_study_plan(study_config, data_dir, capital)
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}", file=sys.stderr)
             return ExitCode.VALIDATION_ERROR
@@ -240,7 +241,7 @@ class OptimizeCommand(BaseCommand):
         # --- 5. Build evaluator ----------------------------------------------
         evaluator = _SWREvaluator(
             config=study_config,
-            data_dir=context.data_dir,
+            data_dir=data_dir,
             capital=capital,
             target_success_rate=Decimal(str(target_success_rate)),
         )
@@ -312,7 +313,7 @@ class OptimizeCommand(BaseCommand):
                 db_path = str(Path(_DEFAULT_DB_PATH).expanduser())
                 Path(db_path).parent.mkdir(parents=True, exist_ok=True)
                 repo = SQLiteRepository(db_path)
-                persistence_context = create_persistence_context(context.data_dir)
+                persistence_context = create_persistence_context(data_dir)
 
                 identity = ExperimentIdentity(
                     name=study_config.name,
@@ -323,7 +324,7 @@ class OptimizeCommand(BaseCommand):
                     study_config, withdrawal_policy_values=(outcome.candidate_value,)
                 )
                 optimal_built = build_study_plan(
-                    optimal_config, context.data_dir, capital
+                    optimal_config, data_dir, capital
                 )
                 optimal_experiment_def = optimal_built.experiment_definition
                 optimal_plan = optimal_built.plan

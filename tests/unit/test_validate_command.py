@@ -199,7 +199,7 @@ class TestValidateCommand:
             raise StudyNotFoundError("Dataset not found")
 
         inject_data_dir(monkeypatch, tmp_path)
-        monkeypatch.setattr("fbf.core.study.builder.load_canonical_dataset", _fail)
+        monkeypatch.setattr("fbf.core.study.builder.prepare_ern_dataset", _fail)
         rc = main(["validate", str(study_file)])
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out

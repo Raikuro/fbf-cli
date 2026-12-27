@@ -6,6 +6,7 @@ CLI output formatting, argument passing, and error handling.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -77,6 +78,14 @@ def _mock_fetch(studies: list[StudyInfo]) -> MagicMock:
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def isolate_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
+        str(tmp_path / "studies.db"),
+    )
 
 
 @pytest.fixture

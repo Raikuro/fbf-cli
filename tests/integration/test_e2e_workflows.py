@@ -702,7 +702,7 @@ class TestErrorPathValidation:
             raise StudyNotFoundError("Dataset not found")
 
         inject_data_dir(monkeypatch, tmp_path)
-        monkeypatch.setattr("fbf.core.study.builder.load_canonical_dataset", _fail)
+        monkeypatch.setattr("fbf.core.study.builder.prepare_ern_dataset", _fail)
         study = _e2e_study_yaml(tmp_path / "unresolvable.yaml")
         rc = main(["validate", str(study)])
         assert rc == ExitCode.VALIDATION_ERROR

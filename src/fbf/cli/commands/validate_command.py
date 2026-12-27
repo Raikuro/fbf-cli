@@ -12,7 +12,7 @@ from fbf.core.domain import Currency, Money
 from fbf.core.persistence import RepositoryError
 from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml
 
-from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.commands.base import BaseCommand, ExecutionContext, require_data_dir
 from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_INITIAL_WEALTH = Money(Decimal("1000000"), Currency.EUR)
@@ -122,7 +122,9 @@ class ValidateCommand(BaseCommand):
         # --- 3. Build the unified plan ----------------------------------------
         try:
             built = build_study_plan(
-                study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
+                study_config,
+                require_data_dir(context),
+                _DEFAULT_INITIAL_WEALTH,
             )
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             _print_section("ExperimentDefinition: invalid", False, str(exc))

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fbf.core import load_canonical_dataset
+from fbf.core import BuiltStudy, load_canonical_dataset
 from fbf.core.domain import Currency, Money
 from fbf.core.persistence import (
     DuplicateStudyError,
@@ -21,6 +21,7 @@ from fbf.core.persistence import (
 )
 from fbf.core.research import (
     Part3PlannerConfig,
+    Part3PlanResult,
     execute_part3_pipeline,
     load_manifest,
     materialize_part3_plan,
@@ -33,7 +34,7 @@ from fbf.core.study import (
     load_yaml,
 )
 
-from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.commands.base import BaseCommand, ExecutionContext, require_data_dir
 from fbf.cli.commands.config_command import load_configuration
 from fbf.cli.error_handling import ExitCode
 
@@ -248,22 +249,36 @@ class RunCommand(BaseCommand):
         is_omy = study_config.omy_contribution_amount is not None
 
         # --- 3. Build the unified plan ----------------------------------------
+        part3_plan: Part3PlanResult | None = None
         try:
+            data_dir = require_data_dir(context)
             if is_omy:
                 # OMY study (Part 42): build with accumulation phase
+                contribution = study_config.omy_contribution_amount
+                equity_weight = study_config.omy_equity_weight
+                bond_weight = study_config.omy_bond_weight
+                original_wealth = study_config.omy_original_initial_wealth
+                if (
+                    contribution is None
+                    or equity_weight is None
+                    or bond_weight is None
+                    or original_wealth is None
+                ):
+                    raise ValueError(
+                        "OMY configuration requires contribution_amount, "
+                        "equity_weight, bond_weight, and original_initial_wealth."
+                    )
                 omy_config = OmyStudyConfiguration(
                     base_config=study_config,
-                    contribution_amount=Money(study_config.omy_contribution_amount, Currency.EUR),
-                    equity_weight=study_config.omy_equity_weight,
-                    bond_weight=study_config.omy_bond_weight,
-                    original_initial_wealth=Money(
-                        study_config.omy_original_initial_wealth, Currency.EUR
-                    ),
+                    contribution_amount=Money(contribution, Currency.EUR),
+                    equity_weight=equity_weight,
+                    bond_weight=bond_weight,
+                    original_initial_wealth=Money(original_wealth, Currency.EUR),
                     fv_target_fraction=study_config.final_value_target_values[0]
                     if study_config.final_value_target_values
                     else Decimal("0"),
                 )
-                built = build_omy_study_plan(omy_config, context.data_dir)
+                built = build_omy_study_plan(omy_config, data_dir)
             elif is_part3:
                 # Part 3 study: use Part 3 planner and pipeline
                 planner_config = Part3PlannerConfig(
@@ -280,32 +295,30 @@ class RunCommand(BaseCommand):
                     allocation_policy_type=study_config.allocation_policy_type,
                     withdrawal_policy_type=study_config.withdrawal_policy_type,
                 )
-                manifest_path = Path(context.data_dir) / "cohort_manifest_part3.json"
+                manifest_path = Path(data_dir) / "cohort_manifest_part3.json"
                 manifest = load_manifest(manifest_path)
                 trajectory = load_canonical_dataset(manifest_path.parent)
                 part3_plan = materialize_part3_plan(
                     manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH
                 )
-                built = part3_plan
+                built = BuiltStudy(
+                    plan=part3_plan.plan,
+                    experiment_definition=part3_plan.plan.experiment_definition,
+                    cohorts=part3_plan.cohorts,
+                    param_configs=part3_plan.param_configs,
+                )
             else:
                 built = build_study_plan(
-                    study_config, context.data_dir, _DEFAULT_INITIAL_WEALTH
+                    study_config, data_dir, _DEFAULT_INITIAL_WEALTH
                 )
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}")
             return ExitCode.VALIDATION_ERROR
 
-        if is_part3:
-            # Part3PlanResult has different attributes
-            experiment_def = built.plan.experiment_definition
-            plan = built.plan
-            cohorts = built.cohorts
-            param_configs = built.param_configs
-        else:
-            experiment_def = built.experiment_definition
-            plan = built.plan
-            cohorts = built.cohorts
-            param_configs = built.param_configs
+        experiment_def = built.experiment_definition
+        plan = built.plan
+        cohorts = built.cohorts
+        param_configs = built.param_configs
 
         total_units = len(plan)
         num_cohorts = len(cohorts)
@@ -360,15 +373,14 @@ class RunCommand(BaseCommand):
             iter_execute_study_plan,
         )
 
-        if is_part3:
+        if part3_plan is not None:
             # Part 3 uses its own pipeline with CAPE regime aggregation.
             exec_options = ExecutionOptions(
                 summary_only=args.summary_only,
                 profiler=profiler,
             )
             try:
-                part3_built: Any = built
-                part3_result = execute_part3_pipeline(part3_built, exec_options)
+                part3_result = execute_part3_pipeline(part3_plan, exec_options)
                 research_result = part3_result.execution
             except Exception as exc:
                 progress.finish()
@@ -406,7 +418,7 @@ class RunCommand(BaseCommand):
                 db_path = Path(_DEFAULT_DB_PATH).expanduser()
                 db_path.parent.mkdir(parents=True, exist_ok=True)
                 repo = SQLiteRepository(str(db_path))
-                ctx = create_persistence_context(context.data_dir)
+                ctx = create_persistence_context(data_dir)
                 identity = ExperimentIdentity(
                     name=experiment_def.name, revision=study_config.version or "1.0"
                 )

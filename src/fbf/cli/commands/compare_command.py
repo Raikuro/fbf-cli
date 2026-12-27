@@ -38,7 +38,7 @@ from fbf.core.persistence import (
 )
 from fbf.core.study import ResearchPlan, StudyConfiguration, build_study_plan, load_yaml
 
-from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.commands.base import BaseCommand, ExecutionContext, require_data_dir
 from fbf.cli.error_handling import ExitCode
 
 _DEFAULT_DB_PATH = "~/.sim-retire/studies.db"
@@ -256,7 +256,8 @@ class CompareCommand(BaseCommand):
             return ExitCode.VALIDATION_ERROR
 
         try:
-            built = build_study_plan(study_config, context.data_dir, capital)
+            data_dir = require_data_dir(context)
+            built = build_study_plan(study_config, data_dir, capital)
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}", file=sys.stderr)
             return ExitCode.VALIDATION_ERROR
@@ -318,7 +319,7 @@ class CompareCommand(BaseCommand):
             db_path = str(Path(_DEFAULT_DB_PATH).expanduser())
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
             repo = SQLiteRepository(db_path)
-            persistence_context = create_persistence_context(context.data_dir)
+            persistence_context = create_persistence_context(data_dir)
 
             identity = ExperimentIdentity(
                 name=experiment_def.name,

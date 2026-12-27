@@ -33,10 +33,12 @@ def inject_data_dir(
 def patch_canonical_dataset(
     monkeypatch: pytest.MonkeyPatch, dataset: Dataset
 ) -> None:
-    """Replace the canonical CSV loader with an in-memory dataset."""
+    """Replace the ERN dataset preparation with an in-memory dataset."""
+    from types import SimpleNamespace
+
     monkeypatch.setattr(
-        "fbf.core.study.builder.load_canonical_dataset",
-        lambda _data_dir: dataset,
+        "fbf.core.study.builder.prepare_ern_dataset",
+        lambda *_args, **_kwargs: SimpleNamespace(dataset=dataset, metadata=None),
     )
 
 
