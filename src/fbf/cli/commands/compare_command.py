@@ -25,6 +25,8 @@ from fbf.core.execution import ResearchExecutionResult
 from fbf.core.optimization import (
     EvaluationResult,
     GroupingDimension,
+    MetricDefinition,
+    MetricDirection,
     RankingRule,
     StrategyComparator,
     StrategyComparisonReport,
@@ -341,7 +343,11 @@ class CompareCommand(BaseCommand):
                 file=sys.stderr,
             )
 
-        metrics = ["success_rate", "final_wealth", "max_drawdown"]
+        metrics = [
+            MetricDefinition("success_rate", MetricDirection.MAXIMIZE),
+            MetricDefinition("final_wealth", MetricDirection.MAXIMIZE),
+            MetricDefinition("max_drawdown", MetricDirection.MINIMIZE),
+        ]
         ranking_rule = RankingRule(
             primary_metric="success_rate",
             tie_breakers=["final_wealth"],

@@ -66,6 +66,8 @@ def write_canonical_bundle(data_dir: Path) -> None:
     text = "\n".join(rows) + "\n"
     for filename in ("spx_tr_real.csv", "spx_tr.csv", "bond_10y_tr_real.csv"):
         (data_dir / filename).write_text(text, encoding="utf-8")
-    (data_dir / "cpi.csv").write_text(
-        "date,value\n1871-01-01,1.0\n2026-06-01,1.0\n", encoding="utf-8"
+    # Core requires a CPI observation for every month, plus the preceding one.
+    cpi_text = text.replace(",0.005", ",1.0").replace(
+        "date,value\n", "date,value\n1871-01-01,1.0\n"
     )
+    (data_dir / "cpi.csv").write_text(cpi_text, encoding="utf-8")
