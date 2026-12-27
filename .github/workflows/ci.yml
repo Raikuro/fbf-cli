@@ -17,8 +17,9 @@ jobs:
           python-version: "3.13"
           cache: pip
 
+      # fbf-core is not on PyPI yet, so CI uses its main branch.
       - name: Install fbf-core dependency
-        run: pip install "fbf-core[numba]"
+        run: pip install "fbf-core[numba] @ git+https://github.com/Raikuro/fbf-core@main"
 
       - name: Install development dependencies
         run: pip install -e ".[dev]"
@@ -53,6 +54,9 @@ jobs:
 
       - name: Create fresh virtual environment
         run: python -m venv /tmp/smoke-test
+
+      - name: Install fbf-core dependency
+        run: /tmp/smoke-test/bin/pip install "fbf-core[numba] @ git+https://github.com/Raikuro/fbf-core@main"
 
       - name: Install fbf-cli from built wheel
         run: /tmp/smoke-test/bin/pip install dist/*.whl
