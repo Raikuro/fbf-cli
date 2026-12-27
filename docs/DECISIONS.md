@@ -5,6 +5,22 @@ architectural decisions are documented in `fbf-core/docs/DECISIONS.md`.
 
 ---
 
+## Decision Index
+
+Cite decisions by number. New decisions are appended with the heading
+`## Dnnn. <Title>` and a row here. Earlier headings keep their original text so
+existing links still work.
+
+| No. | Decision |
+|---|---|
+| D001 | [CLI Framework: argparse over click](#cli-framework-argparse-over-click) |
+| D002 | [Compare and Optimize Persist Summary-Grade Results](#compare-and-optimize-persist-summary-grade-results) |
+| D003 | [Generic Grid Per-Cell Output](#generic-grid-per-cell-output) |
+| D004 | [Grouping Key Hardening](#grouping-key-hardening) |
+| D005 | [D005. Adopt the Shared Agent Workflow](#d005-adopt-the-shared-agent-workflow) |
+
+---
+
 ## CLI Framework: argparse over click
 
 **Decision:** Use `argparse` for CLI command dispatch.
@@ -78,3 +94,31 @@ silently merged contexts with different datasets or wealth levels.
 
 **Consequence:** Contexts differing in dataset, wealth, or portfolio never
 cross-derive. Legitimate prefix patterns still derive correctly.
+
+---
+
+## D005. Adopt the Shared Agent Workflow
+
+**Context:** The FBF repositories had different, partly conflicting rules for
+commits, open work, and project state. The owner chose one way of working for
+all of them.
+
+**Decision:** Follow [`docs/WORKFLOW.md`](WORKFLOW.md). Work happens in one
+worktree and branch per task, with small commits, and the coordinator integrates.
+Decisions are numbered, open work lives in `improvements/`, and the current state
+lives in `HANDOFF.md`. Agent roles and models are defined in `.claude/agents/`.
+
+This replaces:
+
+- one commit per phase, with authorization for each commit;
+- `TODO.md` as the register of open work;
+- the ban on naming AI tools and on handoffs, only for the workflow files.
+
+**Alternatives rejected:** Linking to one copy outside the repositories. Each
+repository is cloned on its own, so its rules must travel with it.
+
+**Consequences and limits:** `docs/WORKFLOW.md` and `docs/TEMPLATES.md` are
+identical in the three repositories and must change together. Rewriting history,
+tagging, and publishing still need the owner's explicit authorization.
+
+**Tests:** None. This decision changes process, not product behaviour.

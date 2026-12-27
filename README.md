@@ -70,10 +70,12 @@ source .venv/bin/activate
 pip install -e "../fbf-core"          # or: pip install fbf-core
 pip install -e ".[dev]"
 
-pytest                     # run the full test suite
-mypy --strict src          # type check
-ruff check src tests       # lint
+tools/check.sh             # lint, type check, and full test suite
 ```
+
+How work is organized is described in [docs/WORKFLOW.md](./docs/WORKFLOW.md). The
+current state is in [HANDOFF.md](./HANDOFF.md), and open work is in
+[improvements/](./improvements/README.md).
 
 ---
 
@@ -106,8 +108,13 @@ fbf-cli/
 │   └── contract/                    # architectural boundary assertions
 ├── examples/
 │   └── studies/                     # sample YAML study configurations
+├── docs/                            # workflow, templates, decisions, roadmap
+├── improvements/                    # open work, one card per item
+├── tools/                           # worktree, test, and quality-gate scripts
+├── .claude/agents/                  # agent definitions
 ├── ARCHITECTURE.md
 ├── AGENTS.md
+├── HANDOFF.md
 └── pyproject.toml
 ```
 
