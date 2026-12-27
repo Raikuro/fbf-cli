@@ -15,7 +15,7 @@ def _get_version() -> str:
     try:
         return version("fbf-cli")
     except Exception:
-        return "0.1.0"
+        return "0.1.0.dev0"
 
 
 def _build_parser() -> argparse.ArgumentParser:

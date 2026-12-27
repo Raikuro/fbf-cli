@@ -18,6 +18,7 @@ existing links still work.
 | D003 | [Generic Grid Per-Cell Output](#generic-grid-per-cell-output) |
 | D004 | [Grouping Key Hardening](#grouping-key-hardening) |
 | D005 | [D005. Adopt the Shared Agent Workflow](#d005-adopt-the-shared-agent-workflow) |
+| D006 | [D006. Run CI Only for Releases and Use Development Versions](#d006-run-ci-only-for-releases-and-use-development-versions) |
 
 ---
 
@@ -122,3 +123,24 @@ identical in the three repositories and must change together. Rewriting history,
 tagging, and publishing still need the owner's explicit authorization.
 
 **Tests:** None. This decision changes process, not product behaviour.
+
+---
+
+## D006. Run CI Only for Releases and Use Development Versions
+
+**Context:** Every push started a GitHub Actions run that repeated the local gate,
+and following those runs cost agent tokens. The packages also declared version
+`0.1.0`, as if it were already released.
+
+**Decision:** Tests run locally during development and on GitHub only for releases.
+`.github/workflows/ci.yml` runs on `v*` tags and by manual start (`workflow_dispatch`), not on pushes or pull requests.
+All three packages stay at `0.1.0.dev0` until the owner releases 0.1.0.
+
+**Alternatives rejected:** The literal `0.1.0-SNAPSHOT`, because it is not a valid
+Python version and the package would not build.
+
+**Consequences and limits:** Between releases nothing checks Python 3.13 or a clean
+environment automatically, so a problem there appears only at release time. Start
+the workflow by hand after a risky dependency or packaging change.
+
+**Tests:** The package builds and reports `0.1.0.dev0`.
