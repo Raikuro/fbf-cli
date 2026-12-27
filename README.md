@@ -73,8 +73,10 @@ pip install -e ".[dev]"
 tools/check.sh             # lint, type check, and full test suite
 ```
 
-How work is organized is described in [docs/WORKFLOW.md](./docs/WORKFLOW.md). The
-current state is in [HANDOFF.md](./HANDOFF.md), and open work is in
+How work is organized is described in [docs/WORKFLOW.md](./docs/WORKFLOW.md).
+External agent CLI routing and commands are in
+[docs/AGENT_CLIS.md](./docs/AGENT_CLIS.md). The current state is in
+[HANDOFF.md](./HANDOFF.md), and open work is in
 [improvements/](./improvements/README.md).
 
 ---
