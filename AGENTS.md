@@ -89,8 +89,9 @@ code, and error handling.
 
 ## How Work Is Done
 
-Follow [`docs/WORKFLOW.md`](docs/WORKFLOW.md) for roles, permitted models, the
-work cycle, integration, releases, and communication. Formats are in
+Follow [`docs/WORKFLOW.md`](docs/WORKFLOW.md) for roles, the work cycle,
+integration, releases, and communication. CLI model routing is in
+[`docs/AGENT_CLIS.md`](docs/AGENT_CLIS.md). Formats are in
 [`docs/TEMPLATES.md`](docs/TEMPLATES.md). Read [`HANDOFF.md`](HANDOFF.md) before
 starting.
 
@@ -98,9 +99,10 @@ starting.
 
 * One worktree and branch per task: `tools/create-worktree.sh <task>`. `main` is
   only for integration and stays clean.
-* Workers commit small steps on their own branch. Only the coordinator merges
-  to `main` and pushes, once the owner has approved the task and the gate shows
-  no new failures.
+* Workers make small steps on their own branch. External CLI workers do not
+  commit; the coordinator reviews and commits. Only the coordinator merges to
+  `main` and pushes, once the owner has approved the task and the gate shows no
+  new failures.
 * Never amend, rebase, force-push, or otherwise rewrite shared history without
   the owner's explicit authorization. The same applies to tags and releases.
 * Never use `git stash`.
@@ -194,6 +196,7 @@ release.
 | What is planned for each version?     | docs/ROADMAP.md              |
 | Where do things stand?                | HANDOFF.md                   |
 | How do we work?                       | docs/WORKFLOW.md             |
+| External agent CLI routing and commands | docs/AGENT_CLIS.md           |
 | How is the repository used?           | README.md                    |
 | How should contributors modify it?    | AGENTS.md                    |
 | Core architectural rationale          | fbf-core docs/DESIGN.md      |
@@ -218,8 +221,9 @@ release.
   benchmark numbers). Prefer durable statements.
 * Do not copy knowledge across files. Link to the canonical source.
 * Product documentation is tool-agnostic. Only the workflow files (AGENTS.md,
-  CLAUDE.md, docs/WORKFLOW.md, docs/TEMPLATES.md, docs/DECISIONS.md, HANDOFF.md,
-  .claude/) may refer to AI products, agents, or models.
+  CLAUDE.md, docs/WORKFLOW.md, docs/AGENT_CLIS.md, docs/TEMPLATES.md,
+  docs/DECISIONS.md, HANDOFF.md, .claude/) may refer to AI products, agents, or
+  models.
 
 ---
 
