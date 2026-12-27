@@ -10,7 +10,7 @@ end of each block and always before stopping. The entry format is in
   ([improvement 003](improvements/003-current-core-compatibility.md)). The full
   gate passes.
 - **In progress:** nothing.
-- **Waiting for the owner:** what to do with the untracked scratch scripts in the
-  primary checkout ([improvement 002](improvements/002-root-scratch-scripts.md)).
+- **Waiting for the owner:** nothing. The scratch scripts were deleted
+  ([improvement 002](improvements/002-root-scratch-scripts.md)).
 - **Environment notes:** the `.venv` uses Python 3.14, while CI uses 3.13.
-- **Next step:** resolve improvement 002.
+- **Next step:** the owner chooses the next improvement.
