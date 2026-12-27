@@ -11,8 +11,7 @@ end of each block and always before stopping. The entry format is in
   Discussions are enabled. No product code changed.
 - **In progress:** nothing.
 - **Waiting for the owner:** a Google AI Studio key, entered with
-  `opencode auth login`, to enable the Gemini API; and what to do with the untracked scratch scripts in the
-  primary checkout ([improvement 002](improvements/002-root-scratch-scripts.md)).
+  `opencode auth login`, to enable the Gemini API.
 - **Environment notes:** quotas are in `../AGENT_AVAILABILITY.md`, outside Git.
   Read it before calling any implementer. The notes in the entry below still
   apply.
