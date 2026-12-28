@@ -125,6 +125,12 @@ def _write_yaml(path: Path, content: str) -> Path:
     return path
 
 
+def _assert_failed_verdict(out: str) -> None:
+    lines = [line for line in out.splitlines() if line.strip()]
+    assert lines[-1] == "Validation: FAILED"
+    assert "Validation: PASSED" not in out
+
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -158,6 +164,7 @@ class TestValidateCommand:
         out = capsys.readouterr().out
         assert "ERROR" in out
         assert "not found" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_invalid_yaml_syntax_exits_two(
         self,
@@ -170,6 +177,7 @@ class TestValidateCommand:
         out = capsys.readouterr().out
         assert "ERROR" in out
         assert "Invalid YAML" in out
+        _assert_failed_verdict(out)
 
     def test_invalid_yaml_not_a_mapping(
         self,
@@ -181,6 +189,7 @@ class TestValidateCommand:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "ERROR" in out
+        _assert_failed_verdict(out)
 
     def test_invalid_dataset_exits_two(
         self,
@@ -204,6 +213,7 @@ class TestValidateCommand:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_invalid_cohort_exits_two(
         self,
@@ -218,6 +228,7 @@ class TestValidateCommand:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower() or "error" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_invalid_parameter_exits_two(
         self,
@@ -244,6 +255,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower() or "error" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_single_value_arrays_yield_single_config(
         self,
@@ -310,6 +322,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower() or "error" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_output_contains_all_required_sections(
         self,
@@ -376,6 +389,7 @@ parameters:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "parameters is no longer supported" in out
+        _assert_failed_verdict(out)
 
     def test_old_model_cohorts_type_exits_two(
         self,
@@ -402,6 +416,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "cohorts.type is no longer supported" in out
+        _assert_failed_verdict(out)
 
     def test_old_model_window_years_exits_two(
         self,
@@ -427,6 +442,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "window_years is no longer supported" in out
+        _assert_failed_verdict(out)
 
     def test_horizon_negative_exits_two(
         self,
@@ -453,6 +469,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower() or "error" in out.lower()
+        _assert_failed_verdict(out)
 
     def test_unsupported_withdrawal_type_exits_two(
         self,
@@ -479,6 +496,7 @@ withdrawal_policy:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower() or "error" in out.lower()
+        _assert_failed_verdict(out)
 
 
 class TestValidateCommandWithRealDataset:

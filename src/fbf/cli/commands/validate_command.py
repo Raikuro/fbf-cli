@@ -69,12 +69,12 @@ def _print_section(
     print()
 
 
-def _print_verdict(errors: list[str], warnings: list[str]) -> None:
+def _print_verdict(passed: bool) -> None:
     """Print the final validation verdict."""
-    if errors:
-        print("Validation: FAILED")
-    else:
+    if passed:
         print("Validation: PASSED")
+    else:
+        print("Validation: FAILED")
 
 
 class ValidateCommand(BaseCommand):
@@ -98,6 +98,8 @@ class ValidateCommand(BaseCommand):
             print(f"File: {study_path}")
             print()
             print("Suggestion: Check file path and ensure it exists.")
+            print()
+            _print_verdict(False)
             return ExitCode.VALIDATION_ERROR
         except (yaml.YAMLError, ValueError) as exc:
             print("ERROR: Invalid YAML in study file")
@@ -106,17 +108,16 @@ class ValidateCommand(BaseCommand):
                 print(f"Line: {exc.problem_mark.line + 1}")
             print()
             print("Suggestion: Check YAML syntax and indentation.")
+            print()
+            _print_verdict(False)
             return ExitCode.VALIDATION_ERROR
-
-        errors: list[str] = []
-        warnings: list[str] = []
 
         # --- 2. Interpret the study configuration -----------------------------
         try:
             study_config = StudyConfiguration.from_yaml(data)
         except (ValueError, TypeError) as exc:
             _print_section("ExperimentDefinition: invalid", False, str(exc))
-            _print_verdict(errors, warnings)
+            _print_verdict(False)
             return ExitCode.VALIDATION_ERROR
 
         # --- 3. Build the unified plan ----------------------------------------
@@ -128,7 +129,7 @@ class ValidateCommand(BaseCommand):
             )
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             _print_section("ExperimentDefinition: invalid", False, str(exc))
-            _print_verdict(errors, warnings)
+            _print_verdict(False)
             return ExitCode.VALIDATION_ERROR
 
         experiment_def = built.experiment_definition
@@ -158,9 +159,6 @@ class ValidateCommand(BaseCommand):
         # --- 8. Print Plan section -------------------------------------------
         total_units = len(plan)
         if total_units > _UNIT_WARNING_THRESHOLD:
-            warnings.append(
-                f"Total unit count ({total_units:,}) exceeds {_UNIT_WARNING_THRESHOLD:,}"
-            )
             _print_section(
                 f"Plan: {total_units:,} unique simulation units",
                 True,
@@ -170,5 +168,5 @@ class ValidateCommand(BaseCommand):
             _print_section(f"Plan: {total_units:,} unique simulation units", True)
 
         # --- 9. Final verdict ------------------------------------------------
-        _print_verdict(errors, warnings)
-        return ExitCode.SUCCESS if not errors else ExitCode.VALIDATION_ERROR
+        _print_verdict(True)
+        return ExitCode.SUCCESS

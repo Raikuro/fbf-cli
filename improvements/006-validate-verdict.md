@@ -1,6 +1,6 @@
 # 006 - `validate` Prints PASSED for an Invalid Study
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28
@@ -26,4 +26,9 @@ Check the verdict line in the tests for an invalid definition and an invalid dat
 
 ## Acceptance criteria
 
-- [ ] The verdict is FAILED whenever the exit code is not 0.
+- [x] The verdict is FAILED whenever the exit code is not 0.
+
+## Resolution
+
+Every error exit of `validate` now ends with "Validation: FAILED", including a missing file
+and invalid YAML, which printed no verdict. Every test of an error checks the last line.
