@@ -12,6 +12,5 @@ reused. The next number is 010.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 005 | [`run` rejects the ERN grid without a cohort manifest](005-run-ern-grid-manifest.md) | approved | medium | unassigned |
 | 007 | [Commands ignore the database path and the output settings](007-ignored-settings.md) | approved | medium | unassigned |
 | 008 | [Use fbf-api to Run Studies](008-api-client.md) | approved | high | unassigned |
