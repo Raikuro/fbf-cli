@@ -8,7 +8,7 @@ propose a card; the owner approves it. A discarded card links to the decision
 that explains why.
 
 Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
-reused. The next number is 008.
+reused. The next number is 009.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
@@ -16,3 +16,4 @@ reused. The next number is 008.
 | 005 | [`run` rejects the ERN grid without a cohort manifest](005-run-ern-grid-manifest.md) | proposed | medium | unassigned |
 | 006 | [`validate` prints PASSED for an invalid study](006-validate-verdict.md) | proposed | medium | unassigned |
 | 007 | [Commands ignore the database path and the output settings](007-ignored-settings.md) | proposed | medium | unassigned |
+| 008 | [Use fbf-api to Run Studies](008-api-client.md) | approved | high | unassigned |

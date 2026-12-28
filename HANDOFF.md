@@ -10,7 +10,9 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 - **Waiting for the owner:** approval of the defects found while running the examples,
   first of all [004](improvements/004-compare-identical-metrics.md): `compare` shows the
   same metrics for every strategy.
-- **Next step:** fix the approved cards.
+- **Next step:** follow the order of work of the three repositories in
+  `../fbf-core/docs/ROADMAP.md`. Here it starts with
+  [004](improvements/004-compare-identical-metrics.md).
 
 ## Known test failures
 

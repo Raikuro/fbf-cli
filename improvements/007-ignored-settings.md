@@ -17,6 +17,7 @@ Several settings are accepted and then have no effect:
   with its `--format` and `--output-dir` flags, and it never uses the result.
 - `--output-dir` of `optimize`.
 - `logging` and `execution` in the configuration file.
+- `--resume` of `run`. Improvement 008 adds a real one.
 
 ## Proposal
 

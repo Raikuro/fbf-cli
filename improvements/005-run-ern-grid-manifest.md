@@ -15,10 +15,13 @@ or directory: cohort_manifest_part3.json", while `validate` accepts the same stu
 3.5 %, and 4 % as ERN Part 3 and reads the manifest from the data directory. Core does
 not distribute that file: its tests build it at run time.
 
+The same check also rejects `ern_part2.yaml` and `ern_part3_replication.yaml` of `fbf-core`
+(verified on 2026-12-28). Core builds Part 2 and the grid without the manifest.
+
 ## Proposal
 
-Decide whether `run` should build the manifest through a public Core API, or use the
-generic planner for these studies.
+Remove the check. Use the public Core function of `fbf-core` improvement 009, which builds
+any study from its configuration.
 
 ## Risks
 
