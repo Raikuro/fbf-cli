@@ -1,6 +1,6 @@
 # 006 - `validate` Prints PASSED for an Invalid Study
 
-- **Status:** proposed
+- **Status:** approved
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28

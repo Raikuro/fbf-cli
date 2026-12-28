@@ -1,6 +1,6 @@
 # 007 - Commands Ignore the Database Path and the Output Settings
 
-- **Status:** proposed
+- **Status:** approved
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28

@@ -1,6 +1,6 @@
 # 004 - `compare` Shows the Same Metrics for Every Strategy
 
-- **Status:** proposed
+- **Status:** approved
 - **Version:** unassigned
 - **Priority:** high
 - **Created:** 2026-12-28
