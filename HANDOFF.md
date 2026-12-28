@@ -3,14 +3,13 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** `validate` prints "Validation: FAILED" on every error exit (card 006).
-  Before it, `compare` was fixed (card 004); comparisons printed earlier are wrong, but
-  stored results are not affected.
+- **Done last:** `compare` shows the worst and the mean maximum drawdown in two columns
+  (card 009).
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing. Every open card is approved.
 - **Next step:** follow the order of work of the three repositories in
-  `../fbf-core/docs/ROADMAP.md`. Here it starts with
-  [009](improvements/009-worst-and-mean-drawdown.md), which changes `fbf-core` first.
+  `../fbf-core/docs/ROADMAP.md`. Here it continues with
+  [005](improvements/005-run-ern-grid-manifest.md), which needs `fbf-core` card 009 first.
 
 ## Known test failures
 
