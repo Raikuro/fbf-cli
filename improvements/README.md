@@ -12,7 +12,6 @@ reused. The next number is 009.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 004 | [`compare` shows the same metrics for every strategy](004-compare-identical-metrics.md) | done | high | unassigned |
 | 005 | [`run` rejects the ERN grid without a cohort manifest](005-run-ern-grid-manifest.md) | approved | medium | unassigned |
 | 006 | [`validate` prints PASSED for an invalid study](006-validate-verdict.md) | approved | medium | unassigned |
 | 007 | [Commands ignore the database path and the output settings](007-ignored-settings.md) | approved | medium | unassigned |

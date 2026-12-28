@@ -3,14 +3,13 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** redundant tests removed, and documentation reduced to the current state
-  with rules against unbounded growth (`AGENTS.md`, Documentation). The examples now use
-  the ERN dataset directory.
+- **Done last:** `compare` computes each strategy from its own units only (card 004).
+  Comparisons printed before this fix are wrong; stored results are not affected.
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing. Every open card is approved.
 - **Next step:** follow the order of work of the three repositories in
   `../fbf-core/docs/ROADMAP.md`. Here it starts with
-  [004](improvements/004-compare-identical-metrics.md).
+  [006](improvements/006-validate-verdict.md).
 
 ## Known test failures
 
