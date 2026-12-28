@@ -10,14 +10,12 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from fbf.core.domain.model.allocation import AllocationTarget
 from fbf.core.domain.model.asset import AssetClass
 from fbf.core.domain.model.dataset import Dataset
 from fbf.core.domain.model.market_snapshot import MarketSnapshot
 from fbf.core.domain.model.money import Currency, Money
 from fbf.core.domain.model.portfolio import AssetHolding, Portfolio
 from fbf.core.domain.policies.allocation_policy import AllocationPolicy
-from fbf.core.domain.policies.decisions import AllocationDecision, WithdrawalDecision
 from fbf.core.domain.policies.withdrawal_policy import WithdrawalPolicy
 from fbf.core.execution.pipeline.simulation import (
     ExperimentRun,
@@ -82,30 +80,10 @@ class HelperAllocationPolicy(AllocationPolicy):
     def __init__(self, equity_allocation: Decimal = Decimal("0.75")) -> None:
         self.equity_allocation = equity_allocation
 
-    def decide(self, context: object) -> AllocationDecision:
-        equity = AssetClass(id="equity", name="", description="")
-        bond = AssetClass(id="bond", name="", description="")
-        return AllocationDecision(
-            reason="helper_allocation",
-            allocation_target=AllocationTarget(weights={
-                equity: self.equity_allocation,
-                bond: Decimal("1") - self.equity_allocation,
-            }),
-        )
-
 
 class HelperWithdrawalPolicy(WithdrawalPolicy):
     def __init__(self, withdrawal_rate: Decimal = Decimal("0.04")) -> None:
         self.withdrawal_rate = withdrawal_rate
-
-    def decide(self, context: object) -> WithdrawalDecision:
-        total = Decimal("1000000")
-        monthly = total * self.withdrawal_rate / Decimal("12")
-        return WithdrawalDecision(
-            reason="helper_withdrawal",
-            nominal_amount=Money(monthly, Currency.EUR),
-            real_amount=Money(monthly, Currency.EUR),
-        )
 
 
 # ---------------------------------------------------------------------------
