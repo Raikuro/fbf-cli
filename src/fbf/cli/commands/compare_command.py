@@ -85,12 +85,11 @@ def _extract_evaluation_results(
     label: str,
     plan: ResearchPlan,
     result: ResearchExecutionResult,
-    configs_by_key: dict[str, Any],
 ) -> list[EvaluationResult]:
     evaluations: list[EvaluationResult] = []
     for unit, sim_result in zip(plan.units, result.results, strict=True):
         key = _canonical_param_key(unit.parameter_config)
-        if key not in configs_by_key:
+        if key != label:
             continue
         success_val = Decimal("1") if sim_result.statistics.success else Decimal("0")
         max_drawdown = sim_result.statistics.max_drawdown
@@ -313,9 +312,7 @@ class CompareCommand(BaseCommand):
 
         strategy_results: dict[str, Sequence[EvaluationResult]] = {}
         for key in configs_by_key:
-            strategy_results[key] = _extract_evaluation_results(
-                key, plan, result, configs_by_key
-            )
+            strategy_results[key] = _extract_evaluation_results(key, plan, result)
 
         try:
             db_path = str(Path(_DEFAULT_DB_PATH).expanduser())

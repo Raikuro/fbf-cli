@@ -1,6 +1,6 @@
 # 004 - `compare` Shows the Same Metrics for Every Strategy
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** high
 - **Created:** 2026-12-28
@@ -33,5 +33,12 @@ strategy, and check the metrics and the evaluation count of each row.
 
 ## Acceptance criteria
 
-- [ ] Each strategy reports only its own units.
-- [ ] A test fails if evaluations are mixed.
+- [x] Each strategy reports only its own units.
+- [x] A test fails if evaluations are mixed.
+
+## Resolution
+
+`_extract_evaluation_results` keeps only the units whose configuration key equals the
+strategy label. The tests run `compare` without mocking the extraction and check the rank,
+metrics, and evaluation count of each row. On `multi_policy.yaml` each strategy reports
+its own 2,099 units and different wealth and drawdown.

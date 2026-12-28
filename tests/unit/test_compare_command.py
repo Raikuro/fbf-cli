@@ -14,7 +14,6 @@ from fbf.core.domain.model.dataset import Dataset
 from fbf.core.domain.model.market_snapshot import MarketSnapshot
 from fbf.core.domain.model.money import Currency, Money
 from fbf.core.domain.model.portfolio import Portfolio
-from fbf.core.domain.optimizer.types import EvaluationResult
 from fbf.core.domain.policies import ConstantAllocationPolicy, ConstantWithdrawalPolicy
 from fbf.core.execution.pipeline.simulation import (
     ExperimentDefinition as EngineExperimentDefinition,
@@ -236,6 +235,26 @@ withdrawal_policy:
   withdrawal_rate: [0.04]
 """
 
+_VALID_YAML_TWO_AXES = """\
+metadata:
+  name: "Compare Test Study"
+  version: "1.0"
+
+dataset:
+  identifier: "TEST_DATASET"
+
+cohorts:
+  horizon_years: [30]
+
+allocation_policy:
+  type: "ConstantAllocationPolicy"
+  equity_allocation: [0.60, 0.75]
+
+withdrawal_policy:
+  type: "FixedRealWithdrawalPolicy"
+  withdrawal_rate: [0.04, 0.05]
+"""
+
 _VALID_YAML_SINGLE_STRATEGY = """\
 metadata:
   name: "Compare Test Study"
@@ -302,15 +321,46 @@ def _write_yaml(path: Path, content: str) -> Path:
     return path
 
 
-def _configs_by_key() -> dict[str, Any]:
-    return {
-        "equity_allocation=0.60": ParameterConfiguration(
-            values={"equity_allocation": "0.60"}
-        ),
-        "equity_allocation=0.75": ParameterConfiguration(
-            values={"equity_allocation": "0.75"}
-        ),
-    }
+def _expected_metric_strings(
+    outcomes: Sequence[tuple[bool, Decimal, float]],
+) -> tuple[str, str, str]:
+    count = Decimal(len(outcomes))
+    success_rate = sum(
+        (Decimal("1") if success else Decimal("0") for success, _, _ in outcomes),
+        Decimal("0"),
+    ) / count
+    final_wealth = sum((wealth for _, wealth, _ in outcomes), Decimal("0")) / count
+    max_drawdown = sum(
+        (Decimal(str(drawdown)) for _, _, drawdown in outcomes),
+        Decimal("0"),
+    ) / count
+    return (
+        _format_metric("success_rate", success_rate),
+        _format_metric("final_wealth", final_wealth),
+        _format_metric("max_drawdown", max_drawdown),
+    )
+
+
+def _parse_strategy_rows(output: str) -> dict[str, list[str]]:
+    rows: dict[str, list[str]] = {}
+    for line in output.splitlines():
+        if "\u2502" not in line:
+            continue
+        cells = [cell.strip() for cell in line.split("\u2502")]
+        if len(cells) == 5 and cells[0].isdigit():
+            rows[cells[1]] = cells
+    return rows
+
+
+def _parse_diagnostics(output: str) -> dict[str, int]:
+    diagnostics: dict[str, int] = {}
+    for line in output.splitlines():
+        stripped = line.strip()
+        if ":count: " not in stripped:
+            continue
+        key, _, value = stripped.rpartition(": ")
+        diagnostics[key] = int(value)
+    return diagnostics
 
 
 # ===================================================================
@@ -375,7 +425,7 @@ class TestConfigMatches:
 
 
 class TestExtractEvaluationResults:
-    def test_count_matches_plan_units(self) -> None:
+    def test_returns_only_units_matching_label(self) -> None:
         plan = _make_research_plan([Decimal("0.60"), Decimal("0.75"), Decimal("0.61")])
         outcomes = [
             (True, Decimal("1000000"), 0.1),
@@ -384,18 +434,21 @@ class TestExtractEvaluationResults:
         ]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
-        # Only units whose canonical key is in configs_by_key are included
-        # (0.61 is excluded); 0.60 and 0.75 are both present.
-        assert len(evaluations) == 2
+        assert len(evaluations) == 1
+        evaluation = evaluations[0]
+        assert evaluation.metrics["success_rate"] == Decimal("0")
+        assert evaluation.metrics["final_wealth"] == Decimal("500000")
+        assert evaluation.metrics["max_drawdown"] == Decimal("0.5")
+        assert evaluation.provenance["parameter_config"] == ["equity_allocation=0.75"]
 
     def test_success_metric_true(self) -> None:
         plan = _make_research_plan([Decimal("0.75")])
         outcomes = [(True, Decimal("1000000"), 0.1)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert evaluations[0].metrics["success_rate"] == Decimal("1")
 
@@ -404,7 +457,7 @@ class TestExtractEvaluationResults:
         outcomes = [(False, Decimal("500000"), 0.5)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert evaluations[0].metrics["success_rate"] == Decimal("0")
 
@@ -413,7 +466,7 @@ class TestExtractEvaluationResults:
         outcomes = [(True, Decimal("1234567"), 0.1)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert evaluations[0].metrics["final_wealth"] == Decimal("1234567")
 
@@ -422,7 +475,7 @@ class TestExtractEvaluationResults:
         outcomes = [(True, Decimal("1000000"), 0.283)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert evaluations[0].metrics["max_drawdown"] == Decimal("0.283")
 
@@ -433,7 +486,7 @@ class TestExtractEvaluationResults:
         ]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert evaluations[0].metrics["max_drawdown"] is None
 
@@ -447,7 +500,7 @@ class TestExtractEvaluationResults:
         outcomes = [(True, Decimal("1000000"), 0.1)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert "cohort" in evaluations[0].provenance
         assert len(evaluations[0].provenance["cohort"]) == 1
@@ -457,7 +510,7 @@ class TestExtractEvaluationResults:
         outcomes = [(True, Decimal("1000000"), 0.1)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
-            "equity_allocation=0.75", plan, result, _configs_by_key()
+            "equity_allocation=0.75", plan, result
         )
         assert "parameter_config" in evaluations[0].provenance
         assert len(evaluations[0].provenance["parameter_config"]) == 1
@@ -680,66 +733,139 @@ withdrawal_policy:
         capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Higher success rate strategy ranked first."""
+        """Each strategy is ranked on its own units, with varied outcomes."""
+
+        counts: dict[str, int] = {}
+        order: list[str] = []
+        allocations: dict[str, float] = {}
+        outcomes_by_label: dict[str, list[tuple[bool, Decimal, float]]] = {}
 
         def _mock_exec(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
-            outcomes = [(True, Decimal("1200000"), 0.283)] * len(plan.units)
+            outcomes = []
+            for unit in plan.units:
+                label = _canonical_param_key(unit.parameter_config)
+                if label not in counts:
+                    counts[label] = 0
+                    order.append(label)
+                index = counts[label]
+                counts[label] += 1
+                allocation = float(unit.parameter_config.get("equity_allocation"))
+                allocations[label] = allocation
+                if allocation == 0.75:
+                    success = index % 4 != 0
+                    final_wealth = Decimal("1200000") + Decimal(index) * Decimal("1000")
+                    max_drawdown = 0.20 + (index % 3) * 0.01
+                else:
+                    success = index % 4 == 0
+                    final_wealth = Decimal("1000000") + Decimal(index) * Decimal("1000")
+                    max_drawdown = 0.30 + (index % 3) * 0.01
+                outcome = (success, final_wealth, max_drawdown)
+                outcomes.append(outcome)
+                outcomes_by_label.setdefault(label, []).append(outcome)
             return _make_execution_result(plan, outcomes)
 
         import fbf.core.execution as execution
 
-        import fbf.cli.commands.compare_command as cc_mod
-
-        strategy_data: dict[str, list[tuple[bool, Decimal, float]]] = {
-            "equity_allocation=0.75": [
-                (True, Decimal("1200000"), 0.283),
-                (True, Decimal("1300000"), 0.250),
-            ],
-            "equity_allocation=0.6": [
-                (True, Decimal("1100000"), 0.321),
-                (False, Decimal("800000"), 0.400),
-            ],
-        }
-
-        def _mock_extract(
-            label: str,
-            plan: ResearchPlan,
-            result: ResearchExecutionResult,
-            configs_by_key: dict[str, Any],
-        ) -> list[EvaluationResult]:
-            data = next(
-                (values for key, values in strategy_data.items() if key in label),
-                [],
-            )
-            evals = []
-            for success, fw, dd in data:
-                evals.append(
-                    EvaluationResult(
-                        label=label,
-                        metrics={
-                            "success_rate": Decimal("1") if success else Decimal("0"),
-                            "final_wealth": fw,
-                            "max_drawdown": Decimal(str(dd)),
-                        },
-                        provenance={
-                            "cohort": ["1871-01-01"],
-                            "parameter_config": [label],
-                        },
-                    )
-                )
-            return evals
-
-        monkeypatch.setattr(cc_mod, "_extract_evaluation_results", _mock_extract)
         monkeypatch.setattr(execution, "execute_plan", _mock_exec)
 
         study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
         rc = main(["compare", str(study_file)])
         assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        # 75/25 has 100% success (2/2), 60/40 has 50% (1/2)
-        # equity_allocation=0.75 should be ranked 1st
-        rank_lines = [line for line in out.split("\n") if line.strip().startswith("1")]
-        assert any("equity_allocation=0.75" in line for line in rank_lines)
+
+        worse = next(label for label in order if allocations[label] == 0.6)
+        better = next(label for label in order if allocations[label] == 0.75)
+        assert order[0] == worse
+        assert order.index(better) == 1
+
+        rows = _parse_strategy_rows(out)
+        assert set(rows) == {better, worse}
+        assert rows[better][0] == "1"
+        assert rows[worse][0] == "2"
+
+        better_expected = _expected_metric_strings(outcomes_by_label[better])
+        worse_expected = _expected_metric_strings(outcomes_by_label[worse])
+        for better_value, worse_value in zip(
+            better_expected, worse_expected, strict=True
+        ):
+            assert better_value != worse_value
+        assert rows[better][2:] == list(better_expected)
+        assert rows[worse][2:] == list(worse_expected)
+
+        diagnostics = _parse_diagnostics(out)
+        for label in (better, worse):
+            for metric in ("success_rate", "final_wealth", "max_drawdown"):
+                assert diagnostics[f"{label}:{metric}:count"] == counts[label]
+
+    def test_strategy_filter_excludes_other_configurations(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Filtered-out configurations do not affect the selected strategies."""
+        counts: dict[str, int] = {}
+        outcomes_by_label: dict[str, list[tuple[bool, Decimal, float]]] = {}
+
+        def _mock_exec(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
+            outcomes = []
+            for unit in plan.units:
+                label = _canonical_param_key(unit.parameter_config)
+                index = counts.get(label, 0)
+                counts[label] = index + 1
+                withdrawal_rate = float(
+                    unit.parameter_config.get("withdrawal_rate")
+                )
+                allocation = float(unit.parameter_config.get("equity_allocation"))
+                if withdrawal_rate == 0.05:
+                    outcome = (False, Decimal("1"), 0.99)
+                elif allocation == 0.75:
+                    outcome = (
+                        index % 2 == 0,
+                        Decimal("1200000") + Decimal(index) * Decimal("1000"),
+                        0.20 + (index % 3) * 0.01,
+                    )
+                else:
+                    outcome = (
+                        index % 2 == 0,
+                        Decimal("1000000") + Decimal(index) * Decimal("1000"),
+                        0.30 + (index % 3) * 0.01,
+                    )
+                outcomes.append(outcome)
+                outcomes_by_label.setdefault(label, []).append(outcome)
+            return _make_execution_result(plan, outcomes)
+
+        import fbf.core.execution as execution
+
+        monkeypatch.setattr(execution, "execute_plan", _mock_exec)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_AXES)
+        rc = main(
+            [
+                "compare",
+                str(study_file),
+                "--strategy",
+                "withdrawal_rate=0.04",
+            ]
+        )
+        assert rc == ExitCode.SUCCESS
+        out = capsys.readouterr().out
+
+        selected = [label for label in counts if "withdrawal_rate=0.04" in label]
+        excluded = [label for label in counts if "withdrawal_rate=0.05" in label]
+        assert len(selected) == 2
+        assert len(excluded) == 2
+
+        rows = _parse_strategy_rows(out)
+        assert set(rows) == set(selected)
+        diagnostics = _parse_diagnostics(out)
+        for label in selected:
+            assert rows[label][2:] == list(
+                _expected_metric_strings(outcomes_by_label[label])
+            )
+            for metric in ("success_rate", "final_wealth", "max_drawdown"):
+                assert diagnostics[f"{label}:{metric}:count"] == counts[label]
 
     def test_global_group_by_default(
         self,
