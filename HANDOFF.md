@@ -3,13 +3,14 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** `compare` computes each strategy from its own units only (card 004).
-  Comparisons printed before this fix are wrong; stored results are not affected.
+- **Done last:** `validate` prints "Validation: FAILED" on every error exit (card 006).
+  Before it, `compare` was fixed (card 004); comparisons printed earlier are wrong, but
+  stored results are not affected.
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing. Every open card is approved.
 - **Next step:** follow the order of work of the three repositories in
   `../fbf-core/docs/ROADMAP.md`. Here it starts with
-  [006](improvements/006-validate-verdict.md).
+  [009](improvements/009-worst-and-mean-drawdown.md), which changes `fbf-core` first.
 
 ## Known test failures
 
