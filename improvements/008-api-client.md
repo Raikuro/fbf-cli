@@ -31,3 +31,4 @@ Whether to wait is not a choice of the CLI: the API is the gateway and always an
 - [ ] `run` returns the UUID without waiting for the result
 - [ ] A run continues after the terminal closes
 - [ ] An interrupted run can be resumed from the CLI
+- [ ] D002, which describes storage in the CLI, is deleted
