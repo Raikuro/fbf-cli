@@ -89,11 +89,18 @@ code, and error handling.
 
 ## How Work Is Done
 
-Follow [`docs/WORKFLOW.md`](docs/WORKFLOW.md) for roles, the work cycle,
-integration, releases, and communication. CLI model routing is in
-[`docs/AGENT_CLIS.md`](docs/AGENT_CLIS.md). Formats are in
-[`docs/TEMPLATES.md`](docs/TEMPLATES.md). Read [`HANDOFF.md`](HANDOFF.md) before
-starting.
+The general way of working is in the private repository
+[`Raikuro/superagente-web`](https://github.com/Raikuro/superagente-web), cloned
+next to this one:
+
+* `../superagente-web/docs/WORKFLOW.md`: roles, work cycle, integration, releases
+* `../superagente-web/docs/AGENT_CLIS.md`: external agent CLIs
+* `../superagente-web/docs/TEMPLATES.md`: formats
+
+If it is missing, run `gh repo clone Raikuro/superagente-web ../superagente-web`.
+Without access, the rules in this file are enough to contribute. Read only the
+document the task needs. This file wins where they differ. Read
+[`HANDOFF.md`](HANDOFF.md) before starting.
 
 ### Worktrees and commits
 
@@ -108,6 +115,10 @@ starting.
 * Never use `git stash`.
 * At most two or three agents build or test at once across all FBF
   repositories. Run the full suite alone.
+* When a change spans repositories, integrate `fbf-core` first, then test each
+  consumer against it.
+* The version is in `pyproject.toml` and in the package's `__version__`; change
+  both together.
 * Consumers test against the primary Core checkout by default. To test against
   a Core worktree, set `FBF_CORE_SRC=../fbf-core_wt_<task>/src`.
 
@@ -195,8 +206,7 @@ release.
 | What work remains?                    | improvements/                |
 | What is planned for each version?     | docs/ROADMAP.md              |
 | Where do things stand?                | HANDOFF.md                   |
-| How do we work?                       | docs/WORKFLOW.md             |
-| External agent CLI routing and commands | docs/AGENT_CLIS.md           |
+| How do we work?                       | `superagente-web` repository (private) |
 | How is the repository used?           | README.md                    |
 | How should contributors modify it?    | AGENTS.md                    |
 | Core architectural rationale          | fbf-core docs/DESIGN.md      |
@@ -221,9 +231,8 @@ release.
   benchmark numbers). Prefer durable statements.
 * Do not copy knowledge across files. Link to the canonical source.
 * Product documentation is tool-agnostic. Only the workflow files (AGENTS.md,
-  CLAUDE.md, docs/WORKFLOW.md, docs/AGENT_CLIS.md, docs/TEMPLATES.md,
-  docs/DECISIONS.md, HANDOFF.md, .claude/) may refer to AI products, agents, or
-  models.
+  CLAUDE.md, docs/DECISIONS.md, HANDOFF.md, .claude/) may refer to AI products,
+  agents, or models.
 
 ---
 
