@@ -4,19 +4,16 @@
 # configurations (60/40, 75/25, 90/10), so ``sim-retire compare`` treats each
 # configuration as a comparison strategy:
 #
-#   sim-retire --data-dir examples/data compare examples/studies/multi_policy.yaml
+#   sim-retire --data-dir "$DATA" compare examples/studies/multi_policy.yaml
 #
 # Validate and run:
-#   sim-retire --data-dir examples/data validate examples/studies/multi_policy.yaml
-#   sim-retire --data-dir examples/data run --dry-run examples/studies/multi_policy.yaml \
+#   sim-retire --data-dir "$DATA" validate examples/studies/multi_policy.yaml
+#   sim-retire --data-dir "$DATA" run --dry-run examples/studies/multi_policy.yaml
 
 metadata:
   name: "Multi-Policy Comparison"
   version: "1.0"
   description: "Compare static equity allocations against retirement success"
-
-dataset:
-  identifier: "market_monthly"
 
 cohorts:
   horizon_years: [30]

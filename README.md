@@ -31,8 +31,11 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 
 ## Installation
 
+The packages are not published yet. Install both from sibling checkouts:
+
 ```bash
-pip install fbf-cli          # installs fbf-core and pyyaml automatically
+pip install -e ../fbf-core
+pip install -e .
 ```
 
 ### Requirements
@@ -45,29 +48,29 @@ pip install fbf-cli          # installs fbf-core and pyyaml automatically
 
 ## Quick Start
 
+The CLI has no built-in dataset: point `--data-dir` at one, such as the ERN data in a
+sibling `fbf-core` checkout.
+
 ```bash
-# Validate a study file
-fbf validate examples/studies/basic_minimal.yaml
+DATA=../fbf-core/data/inputs/ern
 
-# Run a study
-fbf run examples/studies/basic_minimal.yaml
-
-# Optimise SWR
-fbf optimize examples/studies/ern_grid.yaml
-
-# Show saved studies
+fbf --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
+fbf --data-dir "$DATA" run examples/studies/basic_minimal.yaml
+fbf --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
 fbf list
 ```
+
+More examples are in [examples/EXAMPLES.md](./examples/EXAMPLES.md).
 
 ---
 
 ## Development
 
 ```bash
-# One-time setup (assumes fbf-core already installed or editable)
+# One-time setup
 python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -e "../fbf-core"          # or: pip install fbf-core
+pip install -e ../fbf-core
 pip install -e ".[dev]"
 
 tools/check.sh             # lint, type check, and full test suite
@@ -103,12 +106,12 @@ fbf-cli/
 ├── tests/
 │   ├── unit/                        # per-command unit tests
 │   ├── integration/                 # end-to-end workflow tests
-│   ├── e2e/                         # CLI harness black-box tests
 │   ├── benchmarks/                  # performance tests
 │   └── contract/                    # architectural boundary assertions
 ├── examples/
+│   ├── configs/                     # sample CLI configuration
 │   └── studies/                     # sample YAML study configurations
-├── docs/                            # workflow, templates, decisions, roadmap
+├── docs/                            # decisions and roadmap
 ├── improvements/                    # open work, one card per item
 ├── tools/                           # worktree, test, and quality-gate scripts
 ├── .claude/agents/                  # agent definitions
@@ -122,9 +125,8 @@ fbf-cli/
 
 ## Architecture
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system architecture
-including API tiers, import rules, dependency direction, and layer isolation
-invariants.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the architecture,
+including the Core boundary, exit codes, and configuration precedence.
 
 ---
 

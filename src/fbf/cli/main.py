@@ -43,9 +43,8 @@ def _build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help=(
-            "Path to a Dataset Directory (a directory of <identifier>.json dataset "
-            "files, per the framework dataset contract). Installed-only deployments "
-            "must supply this explicitly; see fbf-core DATASETS.md."
+            "Path to a dataset directory with the CSV files described in fbf-core "
+            "DATASETS.md. There is no built-in dataset."
         ),
     )
     parser.add_argument(

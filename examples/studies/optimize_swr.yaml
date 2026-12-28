@@ -1,0 +1,24 @@
+# Example 4: SWR optimisation.
+#
+# ``optimize`` searches for the highest withdrawal rate that reaches the target
+# success rate. It needs exactly one value per array; the withdrawal rate in the
+# file is only the declared starting value.
+#
+# Run:
+#   sim-retire --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
+
+metadata:
+  name: "SWR for a 75/25 Portfolio"
+  version: "1.0"
+  description: "Highest inflation-adjusted withdrawal rate over 30 years"
+
+cohorts:
+  horizon_years: [30]
+
+allocation_policy:
+  type: "ConstantAllocationPolicy"
+  equity_allocation: [0.75]
+
+withdrawal_policy:
+  type: "FixedRealWithdrawalPolicy"
+  withdrawal_rate: [0.04]

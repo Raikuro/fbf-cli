@@ -1,95 +1,49 @@
 # Examples
 
-This directory contains ready-to-run examples for the `sim-retire` CLI.
+Studies to run from the repository root. Each file explains its own configuration.
 
-```
-examples/
-├── configs/
-│   └── config.yaml            # Example configuration file
-├── data/
-│   └── market_monthly.json    # Synthetic monthly market dataset (1990-2024)
-├── studies/
-│   ├── basic_minimal.yaml      # Example 1: minimal single-strategy study
-│   ├── ern_grid.yaml           # ERN grid study (Early Retirement Now parameters)
-│   ├── sweep_equity_allocation.yaml  # Example 2: allocation value sweep
-│   └── multi_policy.yaml       # Example 3: multi-policy comparison
-└── scripts/
-    └── generate_dataset.py     # Regenerates the synthetic dataset
-```
-
-## Running the examples
-
-From the repository root, pass `--data-dir examples/data` so the CLI can
-resolve the `market_monthly` dataset referenced by each study.
-
-### Example 1 — minimal study
-
-A single fixed allocation and withdrawal rate.
+The CLI has no built-in dataset. Point `--data-dir` at a dataset directory, such as the
+ERN data in a sibling `fbf-core` checkout. The format is in `fbf-core/DATASETS.md`.
 
 ```bash
-# Validate the definition
-sim-retire --data-dir examples/data validate examples/studies/basic_minimal.yaml
-
-# Preview the plan without executing
-sim-retire --data-dir examples/data run --dry-run examples/studies/basic_minimal.yaml
-
-# Execute the study
-sim-retire --data-dir examples/data run examples/studies/basic_minimal.yaml
+DATA=../fbf-core/data/inputs/ern
 ```
 
-### Example 2 — equity-allocation sweep
+| Study | Shows |
+|---|---|
+| [`basic_minimal.yaml`](studies/basic_minimal.yaml) | one allocation and one withdrawal rate |
+| [`sweep_equity_allocation.yaml`](studies/sweep_equity_allocation.yaml) | a sweep over equity allocations |
+| [`multi_policy.yaml`](studies/multi_policy.yaml) | several allocations to compare |
+| [`optimize_swr.yaml`](studies/optimize_swr.yaml) | the search for the safe withdrawal rate |
+| [`ern_grid.yaml`](studies/ern_grid.yaml) | the full ERN grid, more than 300,000 units |
 
-Sweeps the equity allocation across `[0.50, 0.75, 0.90]`, generating a
-`3 × <cohorts>` combination of simulation units.
+## Commands
 
 ```bash
-sim-retire --data-dir examples/data run --dry-run examples/studies/sweep_equity_allocation.yaml
+# Check a definition
+sim-retire --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
 
-sim-retire --data-dir examples/data run examples/studies/sweep_equity_allocation.yaml
+# Show the plan without executing it
+sim-retire --data-dir "$DATA" run --dry-run examples/studies/basic_minimal.yaml
+
+# Execute it
+sim-retire --data-dir "$DATA" run examples/studies/basic_minimal.yaml
+
+# Compare all configurations
+sim-retire --data-dir "$DATA" compare examples/studies/multi_policy.yaml
+
+# Find the safe withdrawal rate
+sim-retire --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
+
+# Check a configuration file
+sim-retire config validate --file examples/configs/config.yaml
 ```
 
-### Example 3 — multi-policy comparison
+Results are stored in `~/.sim-retire/studies.db`. Use `sim-retire list` to see them.
 
-Defines three allocation strategies (60/40, 75/25, 90/10) in a single study.
-The three strategies are the study's generated parameter configurations, so
-`compare` treats each configuration as a comparison strategy.
+## Known defects
 
-```bash
-sim-retire --data-dir examples/data validate examples/studies/multi_policy.yaml
-
-sim-retire --data-dir examples/data run --dry-run examples/studies/multi_policy.yaml
-
-# Compare all three generated configurations side-by-side
-sim-retire --data-dir examples/data compare examples/studies/multi_policy.yaml
-
-# Compare only two specific configurations (AND-ed filters)
-sim-retire --data-dir examples/data compare \
-  --strategy equity_allocation=0.60 --strategy equity_allocation=0.90 \
-  examples/studies/multi_policy.yaml
-```
-
-### Using the example configuration
-
-The example config selects CSV output:
-
-```bash
-sim-retire --config examples/configs/config.yaml --data-dir examples/data run \
-  examples/studies/basic_minimal.yaml
-```
-
-## Regenerating the dataset
-
-The dataset is synthetic, generated deterministically. To regenerate it:
-
-```bash
-python examples/scripts/generate_dataset.py
-```
-
-## Notes
-
-- The dataset is a toy market series used for demonstration; it does not
-  represent real market data.
-- Results are persisted to the SQLite database configured under `database.path`
-  (default `~/.sim-retire/studies.db`). Use `sim-retire list` to see stored
-  studies.
-
+- [`compare` shows the same metrics for every strategy](../improvements/004-compare-identical-metrics.md).
+- [`run` rejects `ern_grid.yaml`](../improvements/005-run-ern-grid-manifest.md); only
+  `validate` works on it.
+- [Most configuration values have no effect](../improvements/007-ignored-settings.md).

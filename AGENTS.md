@@ -43,14 +43,14 @@ and presentation layer for the FIRE Backtesting Framework.
 
 | What you need | How to import |
 |---------------|--------------|
-| Study config & build | `from fbf.core.study.builder import StudyConfiguration, build_study_plan, load_yaml` |
-| Execute a plan | `from fbf.core import execute_study_plan` |
-| Optimise SWR | `from fbf.core import optimize_study_swr` |
-| Domain types | `from fbf.core.domain.model.money import Money, Currency` |
+| Study config and build | `from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml` |
+| Execute a plan | `from fbf.core.execution import ExecutionOptions, execute_study_plan` |
+| Optimise SWR | `from fbf.core.optimization import SWROptimizer` |
+| Compare strategies | `from fbf.core.optimization import StrategyComparator` |
+| Domain types | `from fbf.core.domain import Money, Currency` |
 | Policy types | `from fbf.core.domain.policies import ...` |
-| Persistence | `from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository` |
-| Plan orchestration | `from fbf.core.execution import execute_plan` |
-| Study internals | **Forbidden** — use `fbf.core.study` facade exports instead |
+| Persistence | `from fbf.core.persistence import SQLiteRepository` |
+| Study internals | **Forbidden**: use the `fbf.core.study` facade |
 
 ### Test-level Tier-3 access
 
@@ -156,15 +156,11 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
 * Integration tests (multi-command workflows): `tests/integration/`
 * Boundary contract tests: `tests/contract/`
 
-### E2E / Oracle Tests
+### Heavyweight ERN tests
 
-The heavyweight E2E/oracle tests (ERN SWR replication, full-grid validation) live
-in `fbf-core/tests/oracle/`, not in this repository. The `tests/e2e/` directory
-here contains only the `CliHarness` subprocess wrapper used by fbf-core's oracle
-tests. Do not add heavyweight E2E workloads to fbf-cli — they belong in fbf-core.
-
-See `fbf-core/AGENTS.md` → "Heavyweight E2E / Oracle Tests" for the invocation
-hierarchy and environment variable gating.
+The ERN replication and full-grid tests live in `fbf-core/tests/functional/`, with
+their own subprocess harness for `sim-retire`. Do not add heavyweight workloads here.
+See "Heavyweight ERN Workloads" in `fbf-core/AGENTS.md`.
 
 ---
 
@@ -196,43 +192,43 @@ release.
 
 ## Documentation
 
-### Authority
+| Question | Authority |
+|---|---|
+| Current behaviour | Code + tests |
+| Intended architecture and configuration precedence | `ARCHITECTURE.md` |
+| Durable decisions, accepted limitations, and rejected alternatives | `docs/DECISIONS.md` |
+| Installation, commands, and repository layout | `README.md` |
+| How to run the examples | `examples/EXAMPLES.md` |
+| Open work: ideas, tasks, and known defects | `improvements/` |
+| Plan by version | `docs/ROADMAP.md` |
+| Current state and next step | `HANDOFF.md` |
+| Rules for contributors | `AGENTS.md` |
+| Way of working and templates | `superagente-web` repository (private) |
+| Core architecture, design, and datasets | `fbf-core` repository |
 
-| Question                              | Authority                    |
-|---------------------------------------|------------------------------|
-| What does the code currently do?      | Code + tests                 |
-| What is the intended architecture?    | ARCHITECTURE.md              |
-| Why was a significant alternative rejected? | docs/DECISIONS.md    |
-| What work remains?                    | improvements/                |
-| What is planned for each version?     | docs/ROADMAP.md              |
-| Where do things stand?                | HANDOFF.md                   |
-| How do we work?                       | `superagente-web` repository (private) |
-| How is the repository used?           | README.md                    |
-| How should contributors modify it?    | AGENTS.md                    |
-| Core architectural rationale          | fbf-core docs/DESIGN.md      |
+Documentation describes only the current state. Git keeps the past. These rules
+stop documents from growing without limit, and they win over the general guides:
 
-### Lifecycle
+* **Rewrite, do not append.** When something changes, edit the text that described
+  it. Do not leave "formerly", "superseded", "retired", or "corrected" notes.
+* **`docs/DECISIONS.md` holds only decisions in force.** Rewrite a changed decision
+  in place, under the same number, and delete one that no longer applies.
+* **`HANDOFF.md` holds one current state**, not a list of dated entries.
+* **`improvements/` holds only open cards.** Delete a finished or discarded card.
+* **One home per fact**, given by the table above. Everywhere else, link to it.
+* **Do not record volatile facts** such as test counts, commit counts, or benchmark
+  numbers.
+* **Do not add** audits, completed roadmaps, progress snapshots, implementation
+  reports, session notes, or investigation diaries. Move knowledge that lasts to its
+  home and delete the rest.
+* **Tests must not check the wording of documents.**
+* **Product documentation is tool-agnostic.** Only the workflow files (`AGENTS.md`,
+  `CLAUDE.md`, `docs/DECISIONS.md`, `HANDOFF.md`, `.claude/`) may refer to AI
+  products, agents, or models.
 
-* **Durable** — changes only when architecture or enduring guidance changes:
-  ARCHITECTURE.md.
-* **Operational** — changes as the active project changes: HANDOFF.md,
-  docs/ROADMAP.md, improvements/, README.md.
-* **Behavioral** — changes when engineering rules change: AGENTS.md.
-* **Temporary** — should generally not exist in the repository: implementation
-  reports, session notes, progress snapshots, benchmark dumps, investigation
-  logs. Current state goes in HANDOFF.md.
-
-### Principles
-
-* Documentation describes durable knowledge: architectural intent, boundaries,
-  invariants, rationale, constraints, rejected alternatives.
-* Code and tests are authoritative for implemented behaviour.
-* Do not maintain volatile facts (test counts, commit counts, current branch,
-  benchmark numbers). Prefer durable statements.
-* Do not copy knowledge across files. Link to the canonical source.
-* Product documentation is tool-agnostic. Only the workflow files (AGENTS.md,
-  CLAUDE.md, docs/DECISIONS.md, HANDOFF.md, .claude/) may refer to AI products,
-  agents, or models.
+A prohibition still in force, an accepted limitation, or a rejected alternative is
+current information: keep it, in one sentence if possible. If code and documentation
+disagree, correct the code or propose a documentation update.
 
 ---
 
@@ -262,26 +258,6 @@ requirement or explicitly approved architectural need must justify them.
 Changes must be validated against the resulting repository state. Run the
 appropriate tests and quality gates for the affected area before committing.
 
-### Documentation discipline
-
-Documentation should describe durable knowledge. Do not create task reports,
-session notes, progress snapshots, or duplicate documentation merely to record
-that work was performed. If temporary implementation knowledge has continuing
-value, extract it into the appropriate canonical document; otherwise delete it
-when the task is complete.
-
-### Reference over duplicate
-
-Do not copy knowledge across files. Link to the canonical source instead. If
-code and documentation disagree, correct the code or propose a documentation
-update.
-
-### No residual knowledge
-
-Temporary insights gained during implementation must be migrated to permanent
-documentation before completion. No knowledge should exist only in a
-transient context.
-
 ### Open work
 
 `improvements/` is the only register of open work. Record the owner's ideas
@@ -290,8 +266,9 @@ unresolved, and specific enough for another contributor to act on.
 
 A failed command or workaround during a task is not, by itself, evidence of a
 defect; investigate before recording it. Do not record session notes,
-environment problems, or agent reasoning as cards. Mark cards `done` or
-`discarded` rather than deleting them.
+environment problems, or agent reasoning as cards. Mark a card `done` only when its
+acceptance criteria are met and reviewed. If work is cancelled, record why in
+`docs/DECISIONS.md` and mark the card `discarded`. Then delete the card.
 
 ---
 

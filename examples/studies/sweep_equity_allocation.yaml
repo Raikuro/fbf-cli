@@ -5,17 +5,14 @@
 # 90%) — each one is actually executed.
 #
 # Run:
-#   sim-retire --data-dir examples/data validate examples/studies/sweep_equity_allocation.yaml
-#   sim-retire --data-dir examples/data run --dry-run examples/studies/sweep_equity_allocation.yaml
-#   sim-retire --data-dir examples/data run examples/studies/sweep_equity_allocation.yaml
+#   sim-retire --data-dir "$DATA" validate examples/studies/sweep_equity_allocation.yaml
+#   sim-retire --data-dir "$DATA" run --dry-run examples/studies/sweep_equity_allocation.yaml
+#   sim-retire --data-dir "$DATA" run examples/studies/sweep_equity_allocation.yaml
 
 metadata:
   name: "Equity Allocation Sweep"
   version: "2.0"
-  description: "Sweep equity allocation from 50% to 100% across 30-year horizons"
-
-dataset:
-  identifier: "market_monthly"
+  description: "Sweep equity allocation from 50% to 90% across 30-year horizons"
 
 cohorts:
   horizon_years: [30]

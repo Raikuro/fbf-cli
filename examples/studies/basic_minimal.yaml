@@ -4,17 +4,14 @@
 # configuration per cohort with a 30-year horizon.
 #
 # Run:
-#   sim-retire --data-dir examples/data validate examples/studies/basic_minimal.yaml
-#   sim-retire --data-dir examples/data run --dry-run examples/studies/basic_minimal.yaml
-#   sim-retire --data-dir examples/data run examples/studies/basic_minimal.yaml
+#   sim-retire --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
+#   sim-retire --data-dir "$DATA" run --dry-run examples/studies/basic_minimal.yaml
+#   sim-retire --data-dir "$DATA" run examples/studies/basic_minimal.yaml
 
 metadata:
   name: "Minimal Single-Strategy Study"
   version: "1.0"
   description: "A baseline 75/25 strategy with a 4% safe withdrawal rate"
-
-dataset:
-  identifier: "market_monthly"
 
 cohorts:
   horizon_years: [30]

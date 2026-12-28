@@ -7,8 +7,12 @@ Statuses: `proposed`, `approved`, `in progress`, `done`, `discarded`. Anyone may
 propose a card; the owner approves it. A discarded card links to the decision
 that explains why.
 
+Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
+reused. The next number is 008.
+
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 001 | [Part 3 imports break the Core boundary](001-part3-core-boundary.md) | done | not set | 0.1 |
-| 002 | [Scratch scripts at the repository root](002-root-scratch-scripts.md) | done | not set | 0.1 |
-| 003 | [Restore compatibility with current Core](003-current-core-compatibility.md) | done | high (suggested) | 0.1 |
+| 004 | [`compare` shows the same metrics for every strategy](004-compare-identical-metrics.md) | proposed | high | unassigned |
+| 005 | [`run` rejects the ERN grid without a cohort manifest](005-run-ern-grid-manifest.md) | proposed | medium | unassigned |
+| 006 | [`validate` prints PASSED for an invalid study](006-validate-verdict.md) | proposed | medium | unassigned |
+| 007 | [Commands ignore the database path and the output settings](007-ignored-settings.md) | proposed | medium | unassigned |
