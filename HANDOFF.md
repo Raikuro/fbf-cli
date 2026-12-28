@@ -9,7 +9,7 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 - **Waiting for the owner:** nothing. Every open card is approved.
 - **Next step:** follow the order of work of the three repositories in
   `../fbf-core/docs/ROADMAP.md`. Here it continues with
-  [005](improvements/005-run-ern-grid-manifest.md), which needs `fbf-core` card 009 first.
+  [005](improvements/005-run-ern-grid-manifest.md); `fbf-core` is ready for it.
 
 ## Known test failures
 

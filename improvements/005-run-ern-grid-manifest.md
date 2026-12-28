@@ -16,23 +16,36 @@ or directory: cohort_manifest_part3.json", while `validate` accepts the same stu
 not distribute that file: its tests build it at run time.
 
 The same check also rejects `ern_part2.yaml` and `ern_part3_replication.yaml` of `fbf-core`
-(verified on 2026-12-28). Core builds Part 2 and the grid without the manifest.
+(verified on 2026-12-28).
+
+Two more defects of the same kind, also verified on 2026-12-28:
+
+- `run` builds one-more-year studies itself and leaves out the withdrawal base, so it takes
+  withdrawals from the accumulated portfolio instead of the original $2M. In
+  `ern_part42.yaml`, with 75 % equity and a 4 % rate, it gives 96.67 % success instead of
+  95.62 %. `validate` and `compare` use `build_study_plan`, which does it right.
+- `compare --strategy equity_allocation=0.6` on `ern_part19.yaml` ends with
+  "ERROR: 'equity_allocation'": the filter assumes that every configuration has every parameter.
 
 ## Proposal
 
-Remove the check. Use the public Core function of `fbf-core` improvement 009, which builds
-any study from its configuration.
+`run` calls `build_study_plan` for every study, like the other commands (`fbf-core` D043).
+Remove the detection of Part 3 and of one-more-year studies, and the separate Part 3
+execution, whose CAPE result was never shown. In `compare`, a configuration without the
+filtered parameter does not match.
 
 ## Risks
 
-The Part 3 plan and the generic plan may differ in cohorts or metadata. A new Core API
-needs approval in `fbf-core`.
+The Part 42 results of `run` change, for the reason above.
 
 ## Tests
 
-A dry run of the example with the distributed ERN data directory.
+- A dry run of every shipped study with the distributed ERN data directory.
+- `run` and `build_study_plan` give the same units for `ern_part42.yaml`.
+- `compare --strategy` on a study with mixed configurations.
 
 ## Acceptance criteria
 
-- [ ] The example runs with the distributed data directory.
+- [ ] Every shipped study runs with the distributed data directory.
 - [ ] `validate` and `run` accept the same studies.
+- [ ] No command detects the kind of study.
