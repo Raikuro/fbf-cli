@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fbf.core import BuiltStudy, load_canonical_dataset
 from fbf.core.domain import Currency, Money
 from fbf.core.persistence import (
     DuplicateStudyError,
@@ -19,17 +18,8 @@ from fbf.core.persistence import (
     SQLiteRepository,
     create_persistence_context,
 )
-from fbf.core.research import (
-    Part3PlannerConfig,
-    Part3PlanResult,
-    execute_part3_pipeline,
-    load_manifest,
-    materialize_part3_plan,
-)
 from fbf.core.study import (
-    OmyStudyConfiguration,
     StudyConfiguration,
-    build_omy_study_plan,
     build_study_plan,
     load_yaml,
 )
@@ -237,80 +227,12 @@ class RunCommand(BaseCommand):
             print(f"ERROR: Invalid study configuration: {exc}")
             return ExitCode.VALIDATION_ERROR
 
-        # Detect Part 3 and OMY configurations early
-        is_part3 = (
-            study_config.allocation_policy_type == "ConstantAllocationPolicy"
-            and study_config.withdrawal_policy_type == "FixedRealWithdrawalPolicy"
-            and study_config.withdrawal_policy_values is not None
-            and any(float(v) == 0.035 for v in study_config.withdrawal_policy_values)
-            and any(float(v) == 0.0325 for v in study_config.withdrawal_policy_values)
-            and any(float(v) == 0.04 for v in study_config.withdrawal_policy_values)
-        )
-        is_omy = study_config.omy_contribution_amount is not None
-
         # --- 3. Build the unified plan ----------------------------------------
-        part3_plan: Part3PlanResult | None = None
         try:
             data_dir = require_data_dir(context)
-            if is_omy:
-                # OMY study (Part 42): build with accumulation phase
-                contribution = study_config.omy_contribution_amount
-                equity_weight = study_config.omy_equity_weight
-                bond_weight = study_config.omy_bond_weight
-                original_wealth = study_config.omy_original_initial_wealth
-                if (
-                    contribution is None
-                    or equity_weight is None
-                    or bond_weight is None
-                    or original_wealth is None
-                ):
-                    raise ValueError(
-                        "OMY configuration requires contribution_amount, "
-                        "equity_weight, bond_weight, and original_initial_wealth."
-                    )
-                omy_config = OmyStudyConfiguration(
-                    base_config=study_config,
-                    contribution_amount=Money(contribution, Currency.EUR),
-                    equity_weight=equity_weight,
-                    bond_weight=bond_weight,
-                    original_initial_wealth=Money(original_wealth, Currency.EUR),
-                    fv_target_fraction=study_config.final_value_target_values[0]
-                    if study_config.final_value_target_values
-                    else Decimal("0"),
-                )
-                built = build_omy_study_plan(omy_config, data_dir)
-            elif is_part3:
-                # Part 3 study: use Part 3 planner and pipeline
-                planner_config = Part3PlannerConfig(
-                    equity_allocations=tuple(
-                        Decimal(str(v)) for v in study_config.allocation_policy_values
-                    ),
-                    withdrawal_rates=tuple(
-                        Decimal(str(v)) for v in study_config.withdrawal_policy_values
-                    ),
-                    horizon_years=study_config.horizon_years,
-                    final_value_targets=study_config.final_value_target_values
-                    if study_config.final_value_target_values
-                    else (Decimal("0"),),
-                    allocation_policy_type=study_config.allocation_policy_type,
-                    withdrawal_policy_type=study_config.withdrawal_policy_type,
-                )
-                manifest_path = Path(data_dir) / "cohort_manifest_part3.json"
-                manifest = load_manifest(manifest_path)
-                trajectory = load_canonical_dataset(manifest_path.parent)
-                part3_plan = materialize_part3_plan(
-                    manifest, trajectory, planner_config, _DEFAULT_INITIAL_WEALTH
-                )
-                built = BuiltStudy(
-                    plan=part3_plan.plan,
-                    experiment_definition=part3_plan.plan.experiment_definition,
-                    cohorts=part3_plan.cohorts,
-                    param_configs=part3_plan.param_configs,
-                )
-            else:
-                built = build_study_plan(
-                    study_config, data_dir, _DEFAULT_INITIAL_WEALTH
-                )
+            built = build_study_plan(
+                study_config, data_dir, _DEFAULT_INITIAL_WEALTH
+            )
         except (ValueError, TypeError, OSError, RepositoryError) as exc:
             print(f"ERROR: Cannot build study plan: {exc}")
             return ExitCode.VALIDATION_ERROR
@@ -372,37 +294,6 @@ class RunCommand(BaseCommand):
             execute_study_plan,
             iter_execute_study_plan,
         )
-
-        if part3_plan is not None:
-            # Part 3 uses its own pipeline with CAPE regime aggregation.
-            exec_options = ExecutionOptions(
-                summary_only=args.summary_only,
-                profiler=profiler,
-            )
-            try:
-                part3_result = execute_part3_pipeline(part3_plan, exec_options)
-                research_result = part3_result.execution
-            except Exception as exc:
-                progress.finish()
-                elapsed = time.perf_counter() - start_time
-                print(f"ERROR: Execution failed after {_format_duration(elapsed)}: {exc}")
-                return ExitCode.ERROR
-
-            # Part 3 execution complete - print summary and return
-            progress.finish()
-            elapsed = time.perf_counter() - start_time
-            sim_results = research_result.results
-            success_count = sum(1 for r in sim_results if r.statistics.success)
-            failure_count = len(sim_results) - success_count
-            print("\u2501" * 47)
-            print("Execution Complete")
-            print("\u2501" * 47)
-            print(f"Status:         {'SUCCESS' if failure_count == 0 else 'COMPLETED WITH ERRORS'}")
-            print(f"Units Run:      {len(sim_results):,}")
-            print(f"Units Failed:   {failure_count:,}")
-            print("Execution:      Numba")
-            print(f"Execution Time: {_format_duration(elapsed)}")
-            return ExitCode.SUCCESS
 
         exec_options = ExecutionOptions(
             summary_only=args.summary_only,

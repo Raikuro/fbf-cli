@@ -431,6 +431,53 @@ class TestConfigMatches:
         constraints = [("equity_allocation", 0.75), ("withdrawal_rate", 0.05)]
         assert not _config_matches(config, constraints)
 
+    def test_absent_parameter_does_not_match(self) -> None:
+        config = ParameterConfiguration(values={"glidepath_duration": 10})
+        assert not _config_matches(config, [("equity_allocation", 0.6)])
+
+
+def test_strategy_filter_skips_glidepaths_without_equity_allocation(
+    tmp_path: Path,
+    mock_dataset: None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    study = _write_yaml(
+        tmp_path / "mixed.yaml",
+        '''\
+metadata: {name: "Mixed Configurations"}
+dataset: {identifier: "TEST_DATASET"}
+cohorts: {horizon_years: [3]}
+allocation_policy:
+  type: "GlidepathAllocationPolicy"
+  configurations:
+    - {type: "ConstantAllocationPolicy", equity_allocation: 0.6}
+    - {start_equity: 0.6, end_equity: 0.8, slope: 0.002, mode: "passive"}
+withdrawal_policy:
+  type: "ConstantWithdrawalPolicy"
+  withdrawal_rate: [0.03, 0.04]
+''',
+    )
+
+    def execute(built: Any, **_: Any) -> ResearchExecutionResult:
+        plan = built.plan
+        return _make_execution_result(
+            plan,
+            [(True, Decimal("1200000"), 0.2)] * len(plan.units),
+        )
+
+    import fbf.core.execution as execution
+
+    monkeypatch.setattr(execution, "execute_study_plan", execute)
+    rc = main(["compare", str(study), "--strategy", "equity_allocation=0.6"])
+
+    assert rc == ExitCode.SUCCESS
+    output = capsys.readouterr().out
+    rows = _parse_strategy_rows(output)
+    assert len(rows) == 2
+    assert all("equity_allocation=0.6" in label for label in rows)
+    assert all("withdrawal_rate=" in label for label in rows)
+
 
 class TestExtractEvaluationResults:
     def test_returns_only_units_matching_label(self) -> None:

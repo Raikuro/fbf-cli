@@ -79,7 +79,8 @@ def _config_matches(
     config: Any, constraints: Sequence[tuple[str, Any]]
 ) -> bool:
     """True when *config* satisfies every ``(name, value)`` constraint."""
-    return all(config.get(name) == value for name, value in constraints)
+    names = config.names()
+    return all(name in names and config.get(name) == value for name, value in constraints)
 
 
 def _extract_evaluation_results(

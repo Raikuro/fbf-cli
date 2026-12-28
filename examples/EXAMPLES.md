@@ -43,6 +43,4 @@ Results are stored in `~/.sim-retire/studies.db`. Use `sim-retire list` to see t
 
 ## Known defects
 
-- [`run` rejects `ern_grid.yaml`](../improvements/005-run-ern-grid-manifest.md); only
-  `validate` works on it.
 - [Most configuration values have no effect](../improvements/007-ignored-settings.md).
