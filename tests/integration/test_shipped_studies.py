@@ -32,7 +32,9 @@ _STUDY_FILES = sorted(_REPO_STUDIES.glob("*.yaml")) + sorted(
 )
 
 
-@pytest.mark.parametrize("study_file", _STUDY_FILES, ids=lambda path: f"{path.parents[2].name}/{path.name}")
+@pytest.mark.parametrize(
+    "study_file", _STUDY_FILES, ids=lambda path: f"{path.parents[2].name}/{path.name}"
+)
 def test_shipped_study_dry_run_succeeds(
     study_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
