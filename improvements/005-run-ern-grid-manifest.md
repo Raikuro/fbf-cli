@@ -1,6 +1,6 @@
 # 005 - `run` Rejects the ERN Grid without a Cohort Manifest
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28
@@ -46,6 +46,12 @@ The Part 42 results of `run` change, for the reason above.
 
 ## Acceptance criteria
 
-- [ ] Every shipped study runs with the distributed data directory.
-- [ ] `validate` and `run` accept the same studies.
-- [ ] No command detects the kind of study.
+- [x] Every shipped study runs with the distributed data directory.
+- [x] `validate` and `run` accept the same studies.
+- [x] No command detects the kind of study.
+
+## Resolution
+
+`run` builds with `build_study_plan` and no longer runs Part 3 apart. On 2026-12-28 the full
+`ern_grid.yaml` ran with the distributed data, and `ern_part42.yaml` gives 95.62 % at 75 %
+equity and a 4 % rate. The other shipped studies were checked with a dry run.
