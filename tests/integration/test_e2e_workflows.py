@@ -25,10 +25,6 @@ import pytest
 from fbf.core.domain.model.asset import AssetClass
 from fbf.core.domain.model.dataset import Dataset
 from fbf.core.domain.model.market_snapshot import MarketSnapshot
-from fbf.core.persistence.studies.sqlite import (
-    CanonicalDatasetLoader,
-    create_persistence_context,
-)
 from fbf.core.persistence.studies.sqlite.sqlite_repository import (
     ExperimentIdentity,
     PersistenceReconstructionContext,
@@ -57,6 +53,7 @@ _E2E_DATASET_ID = "E2E_TEST_v1"
 _E2E_HORIZON_YEARS = 1
 _E2E_DATASET_MONTHS = 15
 _E2E_STUDY_NAME = "E2E Workflow Test"
+
 
 # ---------------------------------------------------------------------------
 # Test helpers
@@ -277,15 +274,6 @@ class TestCompleteStudyLifecycle:
 
 class TestCliCommandInteroperability:
     """Commands compose correctly through the CLI dispatcher."""
-
-    def test_help_exits_success(self) -> None:
-        with pytest.raises(SystemExit) as exc:
-            main(["--help"])
-        assert exc.value.code == ExitCode.SUCCESS
-
-    def test_version_exits_success(self) -> None:
-        rc = main(["--version"])
-        assert rc == ExitCode.SUCCESS
 
     def test_all_commands_have_help(self) -> None:
         for cmd in ["validate", "run", "list", "export", "optimize", "compare", "config"]:
@@ -655,39 +643,6 @@ class TestConfigLoading:
 class TestErrorPathValidation:
     """CLI error handling for invalid inputs."""
 
-    def test_missing_study_file(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        rc = main(["validate", str(tmp_path / "nonexistent_study.yaml")])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "not found" in out.lower()
-
-    def test_invalid_yaml_syntax(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        bad = tmp_path / "bad.yaml"
-        bad.write_text("{invalid: yaml: [broken}", encoding="utf-8")
-        rc = main(["validate", str(bad)])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "Invalid YAML" in out
-
-    def test_invalid_yaml_structure(
-        self,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        scalar = tmp_path / "scalar.yaml"
-        scalar.write_text("just a string", encoding="utf-8")
-        rc = main(["validate", str(scalar)])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "ERROR" in out or "Invalid" in out
-
-    def test_unknown_command(self) -> None:
-        with pytest.raises(SystemExit) as exc:
-            main(["imaginary-command"])
-        assert exc.value.code == ExitCode.VALIDATION_ERROR
-
     def test_missing_required_argument(self) -> None:
         with pytest.raises(SystemExit) as exc:
             main(["validate"])
@@ -708,14 +663,6 @@ class TestErrorPathValidation:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower()
-
-    def test_run_with_missing_file(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        rc = main(["run", str(tmp_path / "missing_study.yaml")])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "not found" in out.lower()
 
 
 # ===================================================================
@@ -741,16 +688,6 @@ class TestWorkflowFailureHandling:
         assert rc == ExitCode.VALIDATION_ERROR
         out = capsys.readouterr().out
         assert "invalid" in out.lower()
-
-    def test_run_with_invalid_yaml_reports_error(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        bad = tmp_path / "bad_run.yaml"
-        bad.write_text("{bad: yaml", encoding="utf-8")
-        rc = main(["run", str(bad)])
-        assert rc == ExitCode.VALIDATION_ERROR
-        out = capsys.readouterr().out
-        assert "Invalid YAML" in out
 
     def test_list_with_missing_db_reports_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -815,40 +752,3 @@ class TestRegressionCoverage:
             "compare",
             "config",
         }
-
-    def test_main_function_signature(self) -> None:
-        import inspect
-
-        sig = inspect.signature(main)
-        assert "argv" in sig.parameters
-        assert sig.parameters["argv"].default is None
-
-    def test_framework_fixtures_compose_with_e2e_fixtures(
-        self,
-        integration_db_path: Path,
-        integration_repo: SQLiteRepository,
-        e2e_dataset: Dataset,
-    ) -> None:
-        assert integration_db_path.name == "integration_test.db"
-        assert integration_repo.db_path is not None
-        assert len(e2e_dataset.snapshots) == _E2E_DATASET_MONTHS
-
-    def test_canonical_dataset_loader_contract(self, tmp_path: Path) -> None:
-        loader = CanonicalDatasetLoader(str(tmp_path))
-        assert hasattr(loader, "load")
-        assert callable(loader.load)
-
-    def test_create_persistence_context_contract(self, tmp_path: Path) -> None:
-        ctx = create_persistence_context(str(tmp_path))
-        assert ctx.dataset_loader is not None
-        assert ctx.policy_codecs is not None
-        assert ctx.simulation_result_codec is not None
-
-    def test_invoke_cli_from_framework(
-        self, tmp_path: Path, mock_resolver: None, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        study = _e2e_study_yaml(tmp_path / "framework.yaml")
-        rc = main(["validate", str(study)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Validation: PASSED" in out

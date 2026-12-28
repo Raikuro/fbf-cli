@@ -20,7 +20,6 @@ from fbf.core.domain.model.dataset import Dataset
 from fbf.core.domain.model.market_snapshot import MarketSnapshot
 from fbf.core.domain.model.money import Currency, Money
 from fbf.core.domain.model.portfolio import Portfolio
-from fbf.core.domain.policies import ConstantAllocationPolicy, ConstantWithdrawalPolicy
 from fbf.core.execution.pipeline.simulation import (
     SimulationResult,
     SimulationStatistics,
@@ -32,9 +31,6 @@ from fbf.core.persistence.studies.sqlite import (
     SimulationResultCodec,
     WithdrawalPolicyCodec,
 )
-from fbf.core.study.internal.cohort.specification import CohortSpecification
-from fbf.core.study.internal.parameter.configuration import ParameterConfiguration
-from fbf.core.study.plan import PlannedSimulationUnit
 
 _NULL_PORTFOLIO = Portfolio(holdings=())
 _DEFAULT_ASSET = AssetClass(id="equity", name="", description="")
@@ -110,23 +106,4 @@ def make_persistence_context(dataset: Dataset) -> PersistenceReconstructionConte
             ("withdrawal", "WithdrawalPolicy"): WithdrawalPolicyCodec(),
         },
         simulation_result_codec=SimulationResultCodec(),
-    )
-
-
-def make_plan_unit(
-    param_value: str,
-    dataset: Dataset | None = None,
-) -> PlannedSimulationUnit:
-    """Create a minimal PlannedSimulationUnit for testing CLI orchestration."""
-    if dataset is None:
-        dataset = make_dataset(400)
-    return PlannedSimulationUnit(
-        cohort=CohortSpecification(start_date=date(1871, 1, 1), id="1871-01-01"),
-        parameter_config=ParameterConfiguration(
-            values={"equity_allocation": param_value}
-        ),
-        allocation_policy=ConstantAllocationPolicy(Decimal(param_value)),
-        withdrawal_policy=ConstantWithdrawalPolicy(Decimal("0.04")),
-        initial_portfolio=_NULL_PORTFOLIO,
-        dataset=dataset,
     )

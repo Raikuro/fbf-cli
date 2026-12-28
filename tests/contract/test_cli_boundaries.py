@@ -57,11 +57,9 @@ _ALLOWED_TEST_TIER3_MODULES = {
     "fbf.core.execution.result",
     # SWR optimizer internals exercised by the optimize command tests.
     "fbf.core.optimization.swr_optimizer",
-    # Persistence round-trip fixtures, schema assertions, and error mapping.
+    # Persistence round-trip fixtures and error mapping.
     "fbf.core.persistence.studies.sqlite",
-    "fbf.core.persistence.studies.sqlite.codecs",
     "fbf.core.persistence.studies.sqlite.errors",
-    "fbf.core.persistence.studies.sqlite.schema",
     "fbf.core.persistence.studies.sqlite.sqlite_repository",
     # Study-internal fixtures (cohorts, experiments, parameters, plan).
     "fbf.core.study.internal.cohort.specification",

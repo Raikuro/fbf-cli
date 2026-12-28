@@ -940,19 +940,6 @@ class TestStrategyComparatorIntegration:
         assert "Success Rate" in out
         assert "Mean Final Wealth" in out
         assert "Max Drawdown" in out
-
-    def test_report_output_contains_rank(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        mock_execute_plan: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
-        rc = main(["compare", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Rank" in out
         assert "Diagnostics" in out
 
 

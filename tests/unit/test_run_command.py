@@ -353,17 +353,6 @@ withdrawal_policy:
         assert "ERROR" in out
 
 
-def _make_fake_simulation_result() -> SimulationResult:
-    """Build a SimulationResult that satisfies the validation comparison."""
-    from tests.fixtures.core_factories import make_simulation_result
-
-    return make_simulation_result(
-        success=True,
-        final_wealth=Decimal("1000000"),
-        months_simulated=360,
-    )
-
-
 def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> ResearchExecutionResult:
     """Build a ResearchExecutionResult that satisfies the completion summary."""
     from datetime import date
@@ -371,7 +360,6 @@ def _make_fake_executor_result(plan: ResearchPlan, **kwargs: object) -> Research
     from fbf.core.execution.pipeline.simulation import (
         ExperimentDefinition as EngineExperimentDefinition,
         ExperimentRun,
-        SimulationResult,
         SimulationStatistics,
         SimulationTimeline,
     )

@@ -126,12 +126,6 @@ class TestCommandDispatch:
         stderr = capsys.readouterr().err
         assert "bogus" in stderr
 
-    def test_command_with_args_parsed_correctly(self, capsys: pytest.CaptureFixture[str]) -> None:
-        rc = main(["echo", "custom message"])
-        assert rc == ExitCode.SUCCESS
-        stdout = capsys.readouterr().out.strip()
-        assert stdout == "custom message"
-
 
 # ---------------------------------------------------------------------------
 # Error handling

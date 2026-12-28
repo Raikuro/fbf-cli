@@ -27,7 +27,6 @@ from fbf.core.execution.pipeline.simulation import (
 )
 from fbf.core.execution.pipeline.simulation_context import SimulationContext
 from fbf.core.execution.result import ResearchExecutionResult
-from fbf.core.persistence.studies.sqlite.sqlite_repository import SQLiteRepository
 from fbf.core.study.internal.cohort.specification import CohortSpecification
 from fbf.core.study.internal.experiment.definition import ExperimentDefinition
 from fbf.core.study.internal.parameter.configuration import ParameterConfiguration
@@ -277,28 +276,3 @@ def create_study_yaml(
     )
     path.write_text(content, encoding="utf-8")
     return path
-
-
-# ---------------------------------------------------------------------------
-# Assertion utilities
-# ---------------------------------------------------------------------------
-
-
-def assert_study_exists(
-    repo: SQLiteRepository,
-    name: str,
-) -> None:
-    exp_id = repo.find_experiment_by_name(name)
-    assert exp_id is not None, (
-        f"Expected study {name!r} to exist in repository"
-    )
-
-
-def assert_study_not_exists(
-    repo: SQLiteRepository,
-    name: str,
-) -> None:
-    exp_id = repo.find_experiment_by_name(name)
-    assert exp_id is None, (
-        f"Expected study {name!r} not to exist in repository"
-    )

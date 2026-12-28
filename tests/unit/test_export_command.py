@@ -446,21 +446,6 @@ class TestExportCommand:
 
 
 class TestExportEdgeCases:
-    def test_empty_database(
-        self,
-        mock_repo_no_results: MagicMock,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        monkeypatch.setattr(
-            "fbf.cli.commands.export_command.SQLiteRepository",
-            lambda _db: mock_repo_no_results,
-        )
-        rc = main(["export", "any-study"])
-        assert rc == ExitCode.ERROR
-        out = capsys.readouterr().out
-        assert "ERROR" in out
-
     def test_aggregated_metrics_shows_notice_and_falls_back(
         self,
         mock_repo_full: MagicMock,

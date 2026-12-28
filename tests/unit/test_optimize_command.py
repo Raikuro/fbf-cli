@@ -402,19 +402,6 @@ class TestOptimizeCommandExecution:
         out = capsys.readouterr().out
         assert "Optimization Complete" in out
         assert "Optimal Withdrawal Rate" in out
-
-    def test_optimal_rate_printed(
-        self,
-        tmp_path: Path,
-        mock_dataset: None,
-        mock_optimizer: None,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML)
-        rc = main(["optimize", str(study_file)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Optimal Withdrawal Rate" in out
         assert "%" in out
 
     def test_allocation_from_single_value_array(

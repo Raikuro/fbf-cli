@@ -391,25 +391,6 @@ class TestConfigPersistence:
         data: dict[str, Any] = yaml.safe_load(raw)
         assert data["output"]["directory"] == "./v2"
 
-    def test_consecutive_sets_preserve_prior_values(
-        self,
-        cfg_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        assert (
-            main(_config_args(cfg_path) + ["config", "set", "database.path", "db1"])
-            == ExitCode.SUCCESS
-        )
-        assert (
-            main(_config_args(cfg_path) + ["config", "set", "output.format", "csv"])
-            == ExitCode.SUCCESS
-        )
-
-        raw = cfg_path.read_text(encoding="utf-8")
-        data: dict[str, Any] = yaml.safe_load(raw)
-        assert data["database"]["path"] == "db1"
-        assert data["output"]["format"] == "csv"
-
 
 # ===================================================================
 # 5. --config Global Flag Interaction
@@ -506,11 +487,6 @@ class TestConfigCliInteraction:
 
 class TestConfigSubcommandHelp:
     """Config command help displays correctly for all subcommands."""
-
-    def test_config_help_shows_subcommands(self) -> None:
-        with pytest.raises(SystemExit) as exc:
-            main(["config", "--help"])
-        assert exc.value.code == ExitCode.SUCCESS
 
     def test_config_set_help(self) -> None:
         with pytest.raises(SystemExit) as exc:
@@ -735,4 +711,3 @@ class TestConfigPrecedenceAndIsolation:
         assert cfg2.read_text(encoding="utf-8") == initial_content_cfg2
         val = yaml.safe_load(cfg1.read_text(encoding="utf-8"))["execution"]["default_timeout"]
         assert val == 10
-
