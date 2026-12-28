@@ -25,6 +25,7 @@ from fbf.core.execution import ResearchExecutionResult
 from fbf.core.optimization import (
     EvaluationResult,
     GroupingDimension,
+    MetricAggregation,
     MetricDefinition,
     MetricDirection,
     RankingRule,
@@ -93,17 +94,17 @@ def _extract_evaluation_results(
             continue
         success_val = Decimal("1") if sim_result.statistics.success else Decimal("0")
         max_drawdown = sim_result.statistics.max_drawdown
+        drawdown = (
+            Decimal(str(max_drawdown)) if max_drawdown is not None else None
+        )
         evaluations.append(
             EvaluationResult(
                 label=label,
                 metrics={
                     "success_rate": success_val,
                     "final_wealth": sim_result.statistics.final_wealth.amount,
-                    "max_drawdown": (
-                        Decimal(str(max_drawdown))
-                        if max_drawdown is not None
-                        else None
-                    ),
+                    "worst_drawdown": drawdown,
+                    "mean_max_drawdown": drawdown,
                 },
                 provenance={
                     "cohort": [unit.cohort.id or unit.cohort.start_date.isoformat()],
@@ -133,7 +134,7 @@ def _format_metric(key: str, value: Decimal | None) -> str:
         return f"{float(value) * 100:.1f}%"
     elif key == "final_wealth":
         return f"\u20ac{float(value):,.0f}"
-    elif key == "max_drawdown":
+    elif key in ("worst_drawdown", "mean_max_drawdown"):
         display = -abs(float(value))
         return f"{display * 100:.1f}%"
     return f"{value}"
@@ -143,7 +144,8 @@ def _format_metric_header(key: str) -> str:
     headers = {
         "success_rate": "Success Rate",
         "final_wealth": "Mean Final Wealth",
-        "max_drawdown": "Max Drawdown",
+        "worst_drawdown": "Worst Drawdown",
+        "mean_max_drawdown": "Mean Max Drawdown",
     }
     return headers.get(key, key)
 
@@ -161,13 +163,18 @@ def _print_report(report: StrategyComparisonReport) -> None:
         print()
 
         ranked_labels = report.ranking[gkey]
-        metrics_in_order = ["success_rate", "final_wealth", "max_drawdown"]
+        metrics_in_order = [
+            "success_rate",
+            "final_wealth",
+            "worst_drawdown",
+            "mean_max_drawdown",
+        ]
 
         headers = ["Rank", "Strategy"] + [_format_metric_header(m) for m in metrics_in_order]
         print(" \u2502 ".join(headers))
 
         sep_parts = []
-        for w in [6, 13, 14, 19, 13]:
+        for w in [6, 13, 14, 19, 16, 18]:
             sep_parts.append("\u2500" * w)
         print("\u253c".join(sep_parts))
 
@@ -343,7 +350,16 @@ class CompareCommand(BaseCommand):
         metrics = [
             MetricDefinition("success_rate", MetricDirection.MAXIMIZE),
             MetricDefinition("final_wealth", MetricDirection.MAXIMIZE),
-            MetricDefinition("max_drawdown", MetricDirection.MINIMIZE),
+            MetricDefinition(
+                "worst_drawdown",
+                MetricDirection.MINIMIZE,
+                MetricAggregation.WORST,
+            ),
+            MetricDefinition(
+                "mean_max_drawdown",
+                MetricDirection.MINIMIZE,
+                MetricAggregation.MEAN,
+            ),
         ]
         ranking_rule = RankingRule(
             primary_metric="success_rate",

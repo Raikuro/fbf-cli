@@ -322,22 +322,30 @@ def _write_yaml(path: Path, content: str) -> Path:
 
 
 def _expected_metric_strings(
-    outcomes: Sequence[tuple[bool, Decimal, float]],
-) -> tuple[str, str, str]:
+    outcomes: Sequence[tuple[bool, Decimal, float | None]],
+) -> tuple[str, str, str, str]:
     count = Decimal(len(outcomes))
     success_rate = sum(
         (Decimal("1") if success else Decimal("0") for success, _, _ in outcomes),
         Decimal("0"),
     ) / count
     final_wealth = sum((wealth for _, wealth, _ in outcomes), Decimal("0")) / count
-    max_drawdown = sum(
-        (Decimal(str(drawdown)) for _, _, drawdown in outcomes),
-        Decimal("0"),
-    ) / count
+    drawdowns = [
+        Decimal(str(drawdown))
+        for _, _, drawdown in outcomes
+        if drawdown is not None
+    ]
+    worst_drawdown = max(drawdowns) if drawdowns else None
+    mean_max_drawdown = (
+        sum(drawdowns, Decimal("0")) / Decimal(len(drawdowns))
+        if drawdowns
+        else None
+    )
     return (
         _format_metric("success_rate", success_rate),
         _format_metric("final_wealth", final_wealth),
-        _format_metric("max_drawdown", max_drawdown),
+        _format_metric("worst_drawdown", worst_drawdown),
+        _format_metric("mean_max_drawdown", mean_max_drawdown),
     )
 
 
@@ -347,7 +355,7 @@ def _parse_strategy_rows(output: str) -> dict[str, list[str]]:
         if "\u2502" not in line:
             continue
         cells = [cell.strip() for cell in line.split("\u2502")]
-        if len(cells) == 5 and cells[0].isdigit():
+        if len(cells) == 6 and cells[0].isdigit():
             rows[cells[1]] = cells
     return rows
 
@@ -440,7 +448,8 @@ class TestExtractEvaluationResults:
         evaluation = evaluations[0]
         assert evaluation.metrics["success_rate"] == Decimal("0")
         assert evaluation.metrics["final_wealth"] == Decimal("500000")
-        assert evaluation.metrics["max_drawdown"] == Decimal("0.5")
+        assert evaluation.metrics["worst_drawdown"] == Decimal("0.5")
+        assert evaluation.metrics["mean_max_drawdown"] == Decimal("0.5")
         assert evaluation.provenance["parameter_config"] == ["equity_allocation=0.75"]
 
     def test_success_metric_true(self) -> None:
@@ -470,16 +479,17 @@ class TestExtractEvaluationResults:
         )
         assert evaluations[0].metrics["final_wealth"] == Decimal("1234567")
 
-    def test_max_drawdown_metric(self) -> None:
+    def test_drawdown_metrics(self) -> None:
         plan = _make_research_plan([Decimal("0.75")])
         outcomes = [(True, Decimal("1000000"), 0.283)]
         result = _make_execution_result(plan, outcomes)
         evaluations = _extract_evaluation_results(
             "equity_allocation=0.75", plan, result
         )
-        assert evaluations[0].metrics["max_drawdown"] == Decimal("0.283")
+        assert evaluations[0].metrics["worst_drawdown"] == Decimal("0.283")
+        assert evaluations[0].metrics["mean_max_drawdown"] == Decimal("0.283")
 
-    def test_unavailable_max_drawdown_preserved_as_none(self) -> None:
+    def test_unavailable_drawdown_preserved_as_none(self) -> None:
         plan = _make_research_plan([Decimal("0.75")])
         outcomes: list[tuple[bool, Decimal, float | None]] = [
             (True, Decimal("1000000"), None)
@@ -488,10 +498,16 @@ class TestExtractEvaluationResults:
         evaluations = _extract_evaluation_results(
             "equity_allocation=0.75", plan, result
         )
-        assert evaluations[0].metrics["max_drawdown"] is None
+        assert evaluations[0].metrics["worst_drawdown"] is None
+        assert evaluations[0].metrics["mean_max_drawdown"] is None
+
+    def test_format_drawdown_metrics(self) -> None:
+        assert _format_metric("worst_drawdown", Decimal("0.283")) == "-28.3%"
+        assert _format_metric("mean_max_drawdown", Decimal("0.283")) == "-28.3%"
 
     def test_format_unavailable_metric_is_na(self) -> None:
-        assert _format_metric("max_drawdown", None) == "N/A"
+        assert _format_metric("worst_drawdown", None) == "N/A"
+        assert _format_metric("mean_max_drawdown", None) == "N/A"
         assert _format_metric("success_rate", None) == "N/A"
         assert _format_metric("final_wealth", None) == "N/A"
 
@@ -794,7 +810,12 @@ withdrawal_policy:
 
         diagnostics = _parse_diagnostics(out)
         for label in (better, worse):
-            for metric in ("success_rate", "final_wealth", "max_drawdown"):
+            for metric in (
+                "success_rate",
+                "final_wealth",
+                "worst_drawdown",
+                "mean_max_drawdown",
+            ):
                 assert diagnostics[f"{label}:{metric}:count"] == counts[label]
 
     def test_strategy_filter_excludes_other_configurations(
@@ -864,8 +885,131 @@ withdrawal_policy:
             assert rows[label][2:] == list(
                 _expected_metric_strings(outcomes_by_label[label])
             )
-            for metric in ("success_rate", "final_wealth", "max_drawdown"):
+            for metric in (
+                "success_rate",
+                "final_wealth",
+                "worst_drawdown",
+                "mean_max_drawdown",
+            ):
                 assert diagnostics[f"{label}:{metric}:count"] == counts[label]
+
+    def test_worst_and_mean_drawdown_with_missing_values_and_ranking(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Drawdown columns exclude None and the ranking ignores drawdown."""
+        counts: dict[str, int] = {}
+        allocations: dict[str, float] = {}
+
+        def _mock_exec(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
+            outcomes: list[tuple[bool, Decimal, float | None]] = []
+            for unit in plan.units:
+                label = _canonical_param_key(unit.parameter_config)
+                allocation = float(unit.parameter_config.get("equity_allocation"))
+                allocations[label] = allocation
+                index = counts.get(label, 0)
+                counts[label] = index + 1
+                drawdown: float | None
+                if allocation == 0.75:
+                    if index % 10 == 0:
+                        drawdown = None
+                    elif index % 10 == 1:
+                        drawdown = 0.60
+                    else:
+                        drawdown = 0.20
+                    outcome = (True, Decimal("1200000"), drawdown)
+                else:
+                    if index % 10 == 1:
+                        drawdown = None
+                    elif index % 10 == 2:
+                        drawdown = 0.40
+                    else:
+                        drawdown = 0.10
+                    outcome = (True, Decimal("1100000"), drawdown)
+                outcomes.append(outcome)
+            return _make_execution_result(plan, outcomes)
+
+        import fbf.core.execution as execution
+
+        monkeypatch.setattr(execution, "execute_plan", _mock_exec)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
+        rc = main(["compare", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        out = capsys.readouterr().out
+
+        better = next(label for label in counts if allocations[label] == 0.75)
+        worse = next(label for label in counts if allocations[label] == 0.6)
+
+        rows = _parse_strategy_rows(out)
+        assert set(rows) == {better, worse}
+        assert rows[better][0] == "1"
+        assert rows[worse][0] == "2"
+        assert rows[better][2:] == [
+            "100.0%",
+            "\u20ac1,200,000",
+            "-60.0%",
+            "-24.5%",
+        ]
+        assert rows[worse][2:] == [
+            "100.0%",
+            "\u20ac1,100,000",
+            "-40.0%",
+            "-13.4%",
+        ]
+
+    def test_strategy_with_all_drawdowns_none_prints_na(
+        self,
+        tmp_path: Path,
+        mock_dataset: None,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A strategy without usable drawdowns shows N/A in both columns."""
+        counts: dict[str, int] = {}
+        allocations: dict[str, float] = {}
+
+        def _mock_exec(plan: ResearchPlan, **kwargs: Any) -> ResearchExecutionResult:
+            outcomes: list[tuple[bool, Decimal, float | None]] = []
+            for unit in plan.units:
+                label = _canonical_param_key(unit.parameter_config)
+                allocation = float(unit.parameter_config.get("equity_allocation"))
+                allocations[label] = allocation
+                index = counts.get(label, 0)
+                counts[label] = index + 1
+                if allocation == 0.75:
+                    drawdown: float | None = 0.25 if index % 2 == 0 else 0.35
+                    outcome = (True, Decimal("1200000"), drawdown)
+                else:
+                    outcome = (True, Decimal("1100000"), None)
+                outcomes.append(outcome)
+            return _make_execution_result(plan, outcomes)
+
+        import fbf.core.execution as execution
+
+        monkeypatch.setattr(execution, "execute_plan", _mock_exec)
+
+        study_file = _write_yaml(tmp_path / "study.yaml", _VALID_YAML_TWO_STRATEGIES)
+        rc = main(["compare", str(study_file)])
+        assert rc == ExitCode.SUCCESS
+        out = capsys.readouterr().out
+
+        with_drawdown = next(
+            label for label in counts if allocations[label] == 0.75
+        )
+        without_drawdown = next(
+            label for label in counts if allocations[label] == 0.6
+        )
+
+        rows = _parse_strategy_rows(out)
+        assert set(rows) == {with_drawdown, without_drawdown}
+        assert rows[without_drawdown][4] == "N/A"
+        assert rows[without_drawdown][5] == "N/A"
+        assert rows[with_drawdown][4] != "N/A"
+        assert rows[with_drawdown][5] != "N/A"
 
     def test_global_group_by_default(
         self,
@@ -1065,7 +1209,13 @@ class TestStrategyComparatorIntegration:
         assert "Rank" in out
         assert "Success Rate" in out
         assert "Mean Final Wealth" in out
-        assert "Max Drawdown" in out
+        header_line = next(
+            line for line in out.splitlines() if "Rank" in line and "Strategy" in line
+        )
+        header_cells = [cell.strip() for cell in header_line.split("\u2502")]
+        assert "Worst Drawdown" in header_cells
+        assert "Mean Max Drawdown" in header_cells
+        assert "Max Drawdown" not in header_cells
         assert "Diagnostics" in out
 
 

@@ -1,6 +1,6 @@
 # 009 - Show the Worst and the Mean Drawdown in `compare`
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28
@@ -43,6 +43,6 @@ Scripts that read the printed table see one more column and a different title.
 
 ## Acceptance criteria
 
-- [ ] `compare` prints the worst and the mean drawdown, each with its own title.
-- [ ] Unavailable drawdowns are excluded, not counted as zero.
-- [ ] The ranking is the same as before.
+- [x] `compare` prints the worst and the mean drawdown, each with its own title.
+- [x] Unavailable drawdowns are excluded, not counted as zero.
+- [x] The ranking is the same as before.
