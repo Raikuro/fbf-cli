@@ -230,41 +230,16 @@ disagree, correct the code or propose a documentation update.
 
 ## Engineering Rules
 
-### Repository state
+The full rules are in the shared `WORKFLOW.md`. In short:
 
-* Inspect the actual repository state before making changes.
-* Do not rely on conversational context as a substitute for inspecting files,
-  tests, Git state, or configuration.
-* Respect repository boundaries.
-
-### Specification divergence
-
-If implementation reveals behaviour or an API that conflicts with the stated
-specification or architectural documentation, **stop and identify the
-discrepancy**. Do not silently redefine the intended behaviour.
-
-### YAGNI
-
-Do not introduce abstractions, extension points, hooks, strategies, callbacks,
-or generic interfaces solely for hypothetical future consumers. A current
-requirement or explicitly approved architectural need must justify them.
-
-### Validation
-
-Changes must be validated against the resulting repository state. Run the
-appropriate tests and quality gates for the affected area before committing.
-
-### Open work
-
-`improvements/` is the only register of open work. Record the owner's ideas
-immediately. Record a defect only when it is reproducible, genuinely
-unresolved, and specific enough for another contributor to act on.
-
-A failed command or workaround during a task is not, by itself, evidence of a
-defect; investigate before recording it. Do not record session notes,
-environment problems, or agent reasoning as cards. Mark a card `done` only when its
-acceptance criteria are met and reviewed. If work is cancelled, record why in
-`docs/DECISIONS.md` and mark the card `discarded`. Then delete the card.
+* Inspect the files, tests, and Git state before changing anything.
+* If the code and the documented intent disagree, stop and say so. Do not silently
+  redefine the intent.
+* Do not add abstractions, extension points, or generic interfaces for
+  hypothetical future needs.
+* Run the affected tests and the quality gate before committing.
+* `improvements/` is the only register of open work. Record a defect only when it is
+  verified and specific enough for another contributor to act on.
 
 ---
 
