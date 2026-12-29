@@ -6,12 +6,12 @@ import argparse
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from fbf.cli.settings import Settings
+
 
 @dataclass(frozen=True)
 class ExecutionContext:
-    verbose: bool = False
-    debug: bool = False
-    config_file: str | None = None
+    settings: Settings
 
 
 class BaseCommand:

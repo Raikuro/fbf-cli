@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 from uuid import UUID
 
+from fbf.cli.api_client import api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, parameter_texts
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import ExitCode
 
 _FIRST_PARAMETERS = ("equity_allocation", "withdrawal_rate", "horizon_years")

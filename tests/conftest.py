@@ -24,7 +24,7 @@ def service() -> Iterator[FakeService]:
 
 @pytest.fixture
 def cli(service: FakeService, tmp_path: Path) -> RunCli:
-    """Run the CLI with the address of the fake service in its configuration file."""
-    config = tmp_path / "config.yaml"
-    config.write_text(f"api:\n  url: {service.url}\n", encoding="utf-8")
-    return lambda *arguments: main(["--config", str(config), *map(str, arguments)])
+    """Run the CLI with the address of the fake service in its settings file."""
+    settings = tmp_path / "fbf-cli.toml"
+    settings.write_text(f'api.url = "{service.url}"\n', encoding="utf-8")
+    return lambda *arguments: main(["--config", str(settings), *map(str, arguments)])

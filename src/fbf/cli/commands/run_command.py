@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import argparse
 
-from fbf.cli.api_client import RunAnswer
+from fbf.cli.api_client import RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.study_file import definition_text, read_study
 

@@ -1,6 +1,6 @@
 # 007 - Settings in the Repository, and None Ignored
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28
@@ -50,7 +50,12 @@ files, with `status` and with `config validate`.
 
 ## Acceptance criteria
 
-- [ ] No command reads or writes a file outside the repository that the user did not name.
-- [ ] No configuration value or global option is accepted and then ignored.
-- [ ] A file with only `api.url` is valid.
-- [ ] A malformed file is never ignored in silence.
+- [x] No command reads or writes a file outside the repository that the user did not name.
+- [x] No configuration value or global option is accepted and then ignored.
+- [x] A file with only `api.url` is valid.
+- [x] A malformed file is never ignored in silence.
+
+## Resolution
+
+D010. The file is `fbf-cli.toml`, with only `api.url`. Removed: `config set`, `config validate --file`, which repeated
+`--config`, `--verbose`, and `--debug`. `export` keeps its options and takes nothing from the file.

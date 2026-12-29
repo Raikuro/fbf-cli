@@ -6,9 +6,8 @@ import argparse
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from fbf.cli.api_client import HighestRateAnswer
+from fbf.cli.api_client import HighestRateAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, parameter_texts, print_table
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import ExitCode
 
 

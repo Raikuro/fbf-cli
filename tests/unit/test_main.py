@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -85,6 +86,31 @@ class TestHelpAndVersion:
         stdout = capsys.readouterr().out.strip()
         assert len(stdout) > 0
 
+    def test_version_works_with_malformed_settings(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        bad = tmp_path / "bad.toml"
+        bad.write_text("api.url = [", encoding="utf-8")
+        monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", bad)
+        rc = main(["--config", str(bad), "--version"])
+        assert rc == ExitCode.SUCCESS
+        assert capsys.readouterr().out.strip()
+
+    def test_no_command_does_not_read_settings(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        bad = tmp_path / "bad.toml"
+        bad.write_text("api.url = [", encoding="utf-8")
+        monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", bad)
+        assert main(["--config", str(bad)]) == ExitCode.SUCCESS
+        assert "usage:" in capsys.readouterr().out.lower()
+
 
 # ---------------------------------------------------------------------------
 # Shared options
@@ -92,14 +118,11 @@ class TestHelpAndVersion:
 
 
 class TestSharedOptions:
-    def test_verbose_flag(self) -> None:
-        rc = main(["--verbose", "echo", "hello"])
-        assert rc == ExitCode.SUCCESS
-
-    def test_debug_flag(self) -> None:
-        rc = main(["--debug", "echo", "hello"])
-        assert rc == ExitCode.SUCCESS
-
+    @pytest.mark.parametrize("option", ["--verbose", "--debug"])
+    def test_removed_option_is_refused(self, option: str) -> None:
+        with pytest.raises(SystemExit) as exc_info:
+            main([option, "echo", "hello"])
+        assert exc_info.value.code == ExitCode.VALIDATION_ERROR
 
 
 # ---------------------------------------------------------------------------

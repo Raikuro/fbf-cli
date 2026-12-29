@@ -16,7 +16,7 @@ from fbf.core.optimization import (
     StrategyComparisonReport,
 )
 
-from fbf.cli.api_client import OutcomeAnswer
+from fbf.cli.api_client import OutcomeAnswer, api_client
 from fbf.cli.commands.base import (
     BaseCommand,
     ExecutionContext,
@@ -25,7 +25,6 @@ from fbf.cli.commands.base import (
     print_fields,
     print_table,
 )
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import CommandError, ExitCode
 
 _METRICS = {

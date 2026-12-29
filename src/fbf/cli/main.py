@@ -9,6 +9,7 @@ from importlib.metadata import version
 from fbf.cli.commands import COMMANDS
 from fbf.cli.commands.base import ExecutionContext
 from fbf.cli.error_handling import ExitCode, handle_exception
+from fbf.cli.settings import load_settings
 
 
 def _get_version() -> str:
@@ -29,34 +30,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Print version and exit",
     )
     parser.add_argument(
-        "--verbose",
-        action="store_true",
-        help="Enable verbose output",
-    )
-    parser.add_argument(
-        "--debug",
-        action="store_true",
-        help="Enable debug logging",
-    )
-    parser.add_argument(
         "--config",
         type=str,
-        default="~/.sim-retire/config.yaml",
-        help="Path to configuration file (default: ~/.sim-retire/config.yaml)",
+        default=None,
+        help="Path to the settings file (default: fbf-cli.toml in the repository)",
     )
     subparsers = parser.add_subparsers(dest="command", title="Commands")
     for name, cmd_cls in sorted(COMMANDS.items()):
         sub = subparsers.add_parser(name, help=cmd_cls.help_text)
         cmd_cls().configure_parser(sub)
     return parser
-
-
-def _create_context(args: argparse.Namespace) -> ExecutionContext:
-    return ExecutionContext(
-        verbose=args.verbose,
-        debug=args.debug,
-        config_file=args.config,
-    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,8 +59,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Unknown command: {args.command}", file=sys.stderr)
         return ExitCode.VALIDATION_ERROR
 
-    context = _create_context(args)
     try:
+        context = ExecutionContext(settings=load_settings(args.config))
         return cmd_cls().execute(context, args)
     except KeyboardInterrupt:
         print(file=sys.stderr)

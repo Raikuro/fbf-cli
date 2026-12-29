@@ -53,8 +53,8 @@ def test_nothing_listens(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     port = _free_port()
-    config = tmp_path / "closed.yaml"
-    config.write_text(f"api:\n  url: http://127.0.0.1:{port}\n", encoding="utf-8")
+    config = tmp_path / "closed.toml"
+    config.write_text(f'api.url = "http://127.0.0.1:{port}"\n', encoding="utf-8")
     arguments = (
         [command, "examples/studies/basic_minimal.yaml"]
         if command == "run"
@@ -105,8 +105,8 @@ def test_answer_cut_short_has_no_traceback(
     address, thread, server = _raw_server(
         b"HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\n{}"
     )
-    config = tmp_path / "cut-short-config.yaml"
-    config.write_text(f"api:\n  url: {address}\n", encoding="utf-8")
+    config = tmp_path / "cut-short-config.toml"
+    config.write_text(f'api.url = "{address}"\n', encoding="utf-8")
     try:
         assert main(["--config", str(config), "status", UUID]) == ExitCode.SERVICE_ERROR
         stderr = capsys.readouterr().err
@@ -124,8 +124,8 @@ def test_timeout(
 ) -> None:
     monkeypatch.setattr("fbf.cli.api_client._TIMEOUT_SECONDS", 0.2)
     address, thread, server = _raw_server(None)
-    config = tmp_path / "timeout-config.yaml"
-    config.write_text(f"api:\n  url: {address}\n", encoding="utf-8")
+    config = tmp_path / "timeout-config.toml"
+    config.write_text(f'api.url = "{address}"\n', encoding="utf-8")
     try:
         assert main(["--config", str(config), "status", UUID]) == ExitCode.SERVICE_ERROR
         assert "timed out" in capsys.readouterr().err
@@ -141,8 +141,8 @@ def test_run_timeout_may_exist(
 ) -> None:
     monkeypatch.setattr("fbf.cli.api_client._TIMEOUT_SECONDS", 0.2)
     address, thread, server = _raw_server(None)
-    config = tmp_path / "run-timeout-config.yaml"
-    config.write_text(f"api:\n  url: {address}\n", encoding="utf-8")
+    config = tmp_path / "run-timeout-config.toml"
+    config.write_text(f'api.url = "{address}"\n', encoding="utf-8")
     try:
         assert main(
             ["--config", str(config), "run", "examples/studies/basic_minimal.yaml"]

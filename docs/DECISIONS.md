@@ -10,7 +10,7 @@ in place. When it no longer applies, delete it. Git keeps the old text.
 
 ## Decision Index
 
-Cite decisions by number. A new decision takes the next number, D010, with the heading
+Cite decisions by number. A new decision takes the next number, D011, with the heading
 `## Dnnn. <Title>` and a row here. Numbers of deleted decisions are not reused.
 
 | No. | Decision |
@@ -19,6 +19,7 @@ Cite decisions by number. A new decision takes the next number, D010, with the h
 | D003 | [Generic Grid Per-Cell Output](#generic-grid-per-cell-output) |
 | D007 | [D007. CI Trigger and Development Version](#d007-ci-trigger-and-development-version) |
 | D009 | [D009. Only a Client of fbf-api](#d009-only-a-client-of-fbf-api) |
+| D010 | [D010. Settings in a File of the Repository](#d010-settings-in-a-file-of-the-repository) |
 
 ---
 
@@ -77,3 +78,23 @@ take long. An HTTP library, because a few JSON requests do not need one.
 
 **Consequence:** Without the service only `config` works, and the error says how to start it. Scripts
 that read results from the output of `run` must ask for them when the run is completed.
+
+---
+
+## D010. Settings in a File of the Repository
+
+**Decision:** The settings of the CLI are in `fbf-cli.toml` at the root of its repository, kept in
+Git. The CLI does not read files outside its repository on its own. Its only setting is `api.url`.
+`--config` selects another file only when the user names it. No setting or option is accepted and
+then ignored. An unknown name or a file that cannot be used ends every command with code 3.
+
+**Why:** The settings are in one clear place, with the code that uses them. A mistake in them is reported
+instead of sending a study to the default address.
+
+**Alternatives rejected:** The home directory (`~/.sim-retire/config.yaml`), because the CLI would
+read a file outside its repository on its own. The current directory, because it can be any
+directory and the file would change with it. `config set`, because writing the file loses its
+comments and changes a file that Git keeps; editing the file is enough.
+
+**Consequence:** An installation without a checkout has no file and uses the defaults, or the file
+that `--config` names.

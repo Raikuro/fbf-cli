@@ -6,8 +6,8 @@ import argparse
 
 from fbf.core import count_configurations
 
+from fbf.cli.api_client import api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.commands.run_command import add_study_arguments
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.study_file import definition_text, read_study

@@ -14,9 +14,8 @@ from pathlib import Path
 from typing import Any, TextIO
 from uuid import UUID
 
-from fbf.cli.api_client import ApiClient, ConfigurationAnswer
+from fbf.cli.api_client import ApiClient, ConfigurationAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, parameter_text, print_fields
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import CommandError, ExitCode
 
 _COHORTS_PER_REQUEST = 100  # the most that the service gives

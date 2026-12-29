@@ -2,7 +2,7 @@
 
 `fbf-cli` is the command-line frontend of the FIRE Backtesting Framework. It sends studies
 to `fbf-api` and prints what the service answers. This document describes what the CLI owns,
-where its boundaries with the service and with Core are, and how its configuration is
+where its boundaries with the service and with Core are, and how its settings are
 resolved. The simulation engine is described in `fbf-core/ARCHITECTURE.md`, and the service
 in `fbf-api/ARCHITECTURE.md`.
 
@@ -41,7 +41,7 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **The YAML dependency:** the CLI declares `pyyaml` so that Core's optional
   `load_yaml` can run. Core owns the parsing.
 * **Presentation:** tables, error messages, exported files, and exit codes.
-* **The CLI configuration file** (section 5).
+* **The CLI settings file**, `fbf-cli.toml` (section 5).
 
 It must not contain:
 
@@ -75,25 +75,23 @@ follows:
 | 0 | success |
 | 1 | the request cannot be done, such as an unknown run or one in another state |
 | 2 | invalid arguments or study definition |
-| 3 | invalid configuration file |
+| 3 | the settings file cannot be used |
 | 4 | `fbf-api` does not answer, or fails |
 | 130 | interrupted |
 
 ---
 
-## 5. Configuration Resolution
+## 5. Settings
 
-```
-CLI flags  >  configuration file  >  built-in defaults
-```
+The settings are in `fbf-cli.toml` at the root of the repository, kept in Git. Its only
+setting is `api.url`, the address of `fbf-api`, by default `http://127.0.0.1:8765`.
 
-* Precedence applies per value, so a file may set only some values.
-* CLI flags affect only the current invocation and never change the file.
-* The file is `~/.sim-retire/config.yaml`, or the path given with `--config`.
-* If the file is missing or malformed, commands use the built-in defaults. Only
-  `config` reports the problem.
-* `api.url` is the address of `fbf-api`, by default `http://127.0.0.1:8765`. If it is not an
-  http or https URL, the commands that need it end with code 3.
-
-This is the intended contract. Only `api.url` is applied; for the others see
-[improvement 007](improvements/007-ignored-settings.md).
+* The CLI finds the file from the location of its package, not from the current directory.
+  An installation without a checkout has no file and uses the defaults.
+* `--config FILE` selects another file. The CLI expands `~`, and the file must exist.
+* Nothing under the home directory is read or written.
+* An unknown name, a value that is not an http or https URL, or a file that cannot be read
+  or parsed ends every command with code 3 before it does anything else. `--version` and no
+  command do not read the file.
+* `fbf config list` and `fbf config get api.url` print the effective settings.
+  `fbf config validate` checks the file. Edit the file to change a setting.

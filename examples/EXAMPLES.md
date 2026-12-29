@@ -41,10 +41,6 @@ fbf export <uuid> --data months --configuration 0
 fbf optimize examples/studies/optimize_swr.yaml
 fbf highest-rates <uuid> --target 0.95
 
-# Check a configuration file
-fbf config validate --file examples/configs/config.yaml
+# Check the settings of the CLI
+fbf config validate
 ```
-
-## Known defects
-
-- [Only the address of the service has an effect in the configuration file](../improvements/007-ignored-settings.md).

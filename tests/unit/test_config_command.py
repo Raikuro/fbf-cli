@@ -1,278 +1,206 @@
-"""Test configuration command."""
+"""Black-box tests of the config command and the default settings file."""
 
-import tempfile
+from __future__ import annotations
+
+import tomllib
 from pathlib import Path
-from typing import Any
-from unittest.mock import patch
 
-import yaml
+import pytest
 
-from fbf.cli.commands.config_command import ConfigCommand, Configuration
+from fbf.cli import settings as settings_module
 from fbf.cli.error_handling import ExitCode
+from fbf.cli.main import main
+from tests.support import UUID, FakeService, run_answer
 
 
-def test_config_load_yaml() -> None:
-    """Test configuration loading from YAML."""
-    config_data = {"api": {"url": "http://127.0.0.1:8765"}, "output": {"default_format": "csv"}}
-
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
-        yaml.dump(config_data, f)
-        temp_path = Path(f.name)
-
-    try:
-        from fbf.cli.commands.config_command import _load_config_yaml
-        loaded = _load_config_yaml(temp_path)
-
-        assert loaded["api"]["url"] == "http://127.0.0.1:8765"
-        assert loaded["output"]["default_format"] == "csv"
-    finally:
-        temp_path.unlink()
+def _repository_address() -> str:
+    """Return the address in the file of the repository, which anyone may edit."""
+    text = settings_module.DEFAULT_SETTINGS_FILE.read_text(encoding="utf-8")
+    address: str = tomllib.loads(text)["api"]["url"]
+    return address
 
 
-def test_config_from_dict() -> None:
-    """Test Configuration.from_dict() creates proper model."""
-    data = {
-        "api": {"url": "http://127.0.0.1:8765"},
-        "output": {"default_format": "csv", "default_directory": "./results/"},
-        "execution": {"default_timeout": 4, "max_units": 16},
-        "logging": {"level": "INFO", "file": "~/.sim-retire/sim-retire.log"}
+def test_repository_settings_file_is_loaded(capsys: pytest.CaptureFixture[str]) -> None:
+    path = settings_module.DEFAULT_SETTINGS_FILE
+    assert path == Path(__file__).resolve().parents[2] / "fbf-cli.toml"
+    assert path.is_file()
+    assert main(["config", "list"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == f"api.url: {_repository_address()}\n"
+    assert main(["config", "validate"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "Configuration is valid\n"
+
+
+def test_repository_file_works_from_another_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert main(["config", "list"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == f"api.url: {_repository_address()}\n"
+
+
+def test_list_and_get_print_effective_settings(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = tmp_path / "fbf-cli.toml"
+    config.write_text('api.url = "http://127.0.0.1:9000"\n', encoding="utf-8")
+    assert main(["--config", str(config), "config", "list"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "api.url: http://127.0.0.1:9000\n"
+    assert main(["--config", str(config), "config", "get", "api.url"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "api.url: http://127.0.0.1:9000\n"
+    assert main(["--config", str(config), "config", "validate"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "Configuration is valid\n"
+
+
+def test_empty_file_is_valid_and_gives_defaults(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = tmp_path / "empty.toml"
+    config.write_text("", encoding="utf-8")
+    assert main(["--config", str(config), "config", "validate"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "Configuration is valid\n"
+    assert main(["--config", str(config), "config", "list"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "api.url: http://127.0.0.1:8765\n"
+
+
+def test_get_unknown_setting_lists_the_settings(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["config", "get", "output.format"]) == ExitCode.VALIDATION_ERROR
+    err = capsys.readouterr().err
+    assert "output.format" in err
+    assert "api.url" in err
+
+
+def test_config_set_is_refused() -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["config", "set", "api.url", "http://127.0.0.1:9000"])
+    assert raised.value.code == ExitCode.VALIDATION_ERROR
+
+
+def test_config_validate_file_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["config", "validate", "--file", str(tmp_path / "settings.toml")])
+    assert raised.value.code == ExitCode.VALIDATION_ERROR
+
+
+def test_config_requires_a_subcommand() -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["config"])
+    assert raised.value.code == ExitCode.VALIDATION_ERROR
+
+
+def test_default_file_is_used(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    service: FakeService,
+) -> None:
+    config = tmp_path / "fbf-cli.toml"
+    config.write_text(f'api.url = "{service.url}"\n', encoding="utf-8")
+    monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", config)
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+    assert main(["status", UUID]) == ExitCode.SUCCESS
+    assert len(service.requests) == 1
+
+
+def test_missing_default_file_gives_defaults(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", tmp_path / "missing.toml")
+    assert main(["config", "list"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "api.url: http://127.0.0.1:8765\n"
+
+
+@pytest.mark.parametrize("arguments", [["status", UUID], ["config", "validate"]])
+def test_broken_default_file_is_an_error(
+    arguments: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    service: FakeService,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = tmp_path / "bad.toml"
+    config.write_text("api.url = [", encoding="utf-8")
+    monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", config)
+    assert main(arguments) == ExitCode.CONFIGURATION_ERROR
+    assert str(config) in capsys.readouterr().err
+    assert service.requests == []
+
+
+def test_default_file_ignores_the_current_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    service: FakeService,
+) -> None:
+    config = tmp_path / "fbf-cli.toml"
+    config.write_text(f'api.url = "{service.url}"\n', encoding="utf-8")
+    monkeypatch.setattr("fbf.cli.settings.DEFAULT_SETTINGS_FILE", config)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "fbf-cli.toml").write_text(
+        'api.url = "http://127.0.0.1:1"\n', encoding="utf-8"
+    )
+    monkeypatch.chdir(elsewhere)
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+    assert main(["status", UUID]) == ExitCode.SUCCESS
+    assert len(service.requests) == 1
+
+
+def test_home_settings_are_ignored_and_home_is_unchanged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "home"
+    old = home / ".sim-retire"
+    old.mkdir(parents=True)
+    (old / "config.yaml").write_text(
+        "api:\n  url: http://127.0.0.1:9999\n", encoding="utf-8"
+    )
+    before = {
+        str(path.relative_to(home)): path.read_bytes()
+        for path in home.rglob("*")
+        if path.is_file()
     }
-
-    config = Configuration.from_dict(data)
-
-    assert config.api["url"] == "http://127.0.0.1:8765"
-    assert config.output["default_format"] == "csv"
-    assert config.execution["default_timeout"] == 4
-    assert config.logging["level"] == "INFO"
-
-
-def test_config_to_dict() -> None:
-    """Test Configuration.to_dict() serializes properly."""
-    config = Configuration(
-        api={"url": "http://127.0.0.1:8765"},
-        output={"default_format": "csv"},
-        execution={"default_timeout": 4},
-        logging={"level": "INFO"}
-    )
-
-    data = config.to_dict()
-
-    assert data["api"]["url"] == "http://127.0.0.1:8765"
-    assert data["output"]["default_format"] == "csv"
-    assert data["execution"]["default_timeout"] == 4
-    assert data["logging"]["level"] == "INFO"
-
-
-def test_config_validate() -> None:
-    """Test Configuration.validate() checks all required fields."""
-    config = Configuration(
-        api={"url": "http://127.0.0.1:8765"},
-        output={"default_format": "csv", "default_directory": "./results/"},
-        execution={"default_timeout": 4},
-        logging={"level": "INFO"}
-    )
-
-    errors = config.validate()
-    assert errors == []
-
-    config_missing = Configuration(
-        api={"url": "ftp://example.test"},
-        output={},
-        execution={},
-        logging={}
-    )
-
-    errors = config_missing.validate()
-    assert "api.url must be an http or https URL" in errors
-    assert "output.default_format must be a string" in errors
-    assert "output.default_directory must be a string" in errors
-    assert "logging.level must be a string" in errors
-
-
-def test_config_set_get_integration() -> None:
-    """Test end-to-end config set/get operations."""
-    with patch('pathlib.Path.exists', return_value=False), \
-         patch('pathlib.Path.mkdir'), \
-         patch('pathlib.Path.write_text') as mock_write, \
-         patch('pathlib.Path.read_text', return_value=''):
-
-        command = ConfigCommand()
-
-        # Test setting a value
-        args = type('Args', (), {})()
-        args.key = "output.directory"
-        args.value = "./custom_dir"
-
-        result = command._set_config_value(args)
-        assert result == ExitCode.SUCCESS
-
-        # Verify write_text was called with proper YAML
-        mock_write.assert_called()
-        # Write_text is called with (content, encoding='utf-8')
-        # So we need to access call_args[0][0] for content
-        written_content = mock_write.call_args[0][0]
-        data = yaml.safe_load(written_content)
-        assert data["output"]["directory"] == "./custom_dir"
-
-
-def test_config_get_integration() -> None:
-    """Test end-to-end config get operations."""
-    with patch('pathlib.Path.exists', return_value=True), \
-         patch('pathlib.Path.read_text', return_value='output:\n  directory: ./custom_dir\n'
-                                                     'api:\n  url: test.db'):
-
-        args = type('Args', (), {})()
-        args.key = "output.directory"
-
-        command = ConfigCommand()
-        result = command._get_config_value(args)
-        assert result == ExitCode.SUCCESS
-
-
-def test_config_list_integration() -> None:
-    """Test end-to-end config list operations."""
-    with patch('pathlib.Path.exists', return_value=True), \
-         patch('pathlib.Path.read_text', return_value='output:\n  directory: ./custom_dir\n'
-                                                     'api:\n  url: test.db'):
-
-        command = ConfigCommand()
-        result = command._list_config_values()
-        assert result == ExitCode.SUCCESS
-
-
-def test_config_validate_integration() -> None:
-    """Test end-to-end config validation with YAML."""
-    config_yaml = """
-api:
-  url: http://127.0.0.1:8765
-output:
-  default_format: csv
-  default_directory: ./results/
-execution:
-  default_timeout: 4
-  max_units: 16
-  timeout_seconds: 3600
-logging:
-  level: INFO
-  file: ~/.sim-retire/sim-retire.log
-"""
-
-    with patch('pathlib.Path.exists', return_value=True), \
-         patch('pathlib.Path.read_text', return_value=config_yaml), \
-         patch.object(Configuration, 'validate', return_value=[]):
-
-        args = type('Args', (), {})()
-        args.file = None
-
-        command = ConfigCommand()
-        result = command._validate_config(args)
-        assert result == ExitCode.SUCCESS
-
-
-def test_config_parse_key() -> None:
-    """Test key parsing from dot notation."""
-    from fbf.cli.commands.config_command import _parse_key
-
-    category, key = _parse_key("output.directory")
-    assert category == "output"
-    assert key == "directory"
-
-    category, key = _parse_key("api.url")
-    assert category == "api"
-    assert key == "url"
-
-
-def test_config_resolve_nested_dict() -> None:
-    """Test nested dictionary resolution."""
-    from fbf.cli.commands.config_command import _resolve_nested_dict
-
-    data = {
-        "output": {
-            "directory": "./results",
-            "format": "csv"
-        },
-        "api": {
-            "url": "test.db"
-        }
+    monkeypatch.setenv("HOME", str(home))
+    assert main(["config", "list"]) == ExitCode.SUCCESS
+    out = capsys.readouterr().out
+    assert "http://127.0.0.1:9999" not in out
+    assert out == f"api.url: {_repository_address()}\n"
+    after = {
+        str(path.relative_to(home)): path.read_bytes()
+        for path in home.rglob("*")
+        if path.is_file()
     }
-
-    assert _resolve_nested_dict(data, "output.directory") == "./results"
-    assert _resolve_nested_dict(data, "output.format") == "csv"
-    assert _resolve_nested_dict(data, "api.url") == "test.db"
-    assert _resolve_nested_dict(data, "nonexistent.key") is None
-
-
-def test_config_set_nested_dict() -> None:
-    """Test nested dictionary setting with dot notation."""
-    from fbf.cli.commands.config_command import _set_nested_dict
-
-    data: dict[str, Any] = {}
-    _set_nested_dict(data, "output.directory", "./results")
-
-    assert data["output"]["directory"] == "./results"
-
-    _set_nested_dict(data, "output.format", "csv")
-    assert data["output"]["format"] == "csv"
+    assert after == before
+    assert sorted(str(path.relative_to(home)) for path in home.rglob("*")) == [
+        ".sim-retire",
+        ".sim-retire/config.yaml",
+    ]
 
 
-def test_config_value_yaml_parsing() -> None:
-    """Test that config values can be parsed as YAML."""
-    from fbf.cli.commands.config_command import _load_config_yaml
-
-    yaml_content = """
-api:
-  url: http://127.0.0.1:8765
-  auto_backup: true
-output:
-  default_format: csv
-  default_directory: ./results/
-execution:
-  default_timeout: 4
-  max_units: 16
-  timeout_seconds: 3600
-logging:
-  level: INFO
-  file: ~/.sim-retire/sim-retire.log
-"""
-
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
-        f.write(yaml_content)
-        temp_path = Path(f.name)
-
-    try:
-        loaded = _load_config_yaml(temp_path)
-        assert loaded["api"]["auto_backup"] is True
-        assert loaded["output"]["default_format"] == "csv"
-    finally:
-        temp_path.unlink()
+def test_explicit_path_expands_home(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "custom.toml").write_text(
+        'api.url = "http://127.0.0.1:9001"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("HOME", str(home))
+    assert main(["--config", "~/custom.toml", "config", "get", "api.url"]) == ExitCode.SUCCESS
+    assert capsys.readouterr().out == "api.url: http://127.0.0.1:9001\n"
 
 
-def test_config_error_handling() -> None:
-    """Test configuration error handling."""
-    with patch('pathlib.Path.exists', return_value=True), \
-         patch('pathlib.Path.read_text', side_effect=Exception("Read error")):
-
-        args = type('Args', (), {})()
-        args.key = "output.directory"
-
-        command = ConfigCommand()
-        result = command._get_config_value(args)
-        assert result == ExitCode.CONFIGURATION_ERROR
-
-
-def test_config_validate_error() -> None:
-    """Test validation error handling."""
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
-        f.write("invalid: yaml: [")
-        temp_path = Path(f.name)
-
-    try:
-        args = type('Args', (), {})()
-        args.file = str(temp_path)
-
-        command = ConfigCommand()
-
-        result = command._validate_config(args)
-        assert result == ExitCode.CONFIGURATION_ERROR
-    finally:
-        temp_path.unlink()
+def test_empty_config_path_is_an_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["--config", "", "config", "list"]) == ExitCode.CONFIGURATION_ERROR
+    assert capsys.readouterr().err

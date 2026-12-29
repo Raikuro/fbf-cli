@@ -27,7 +27,7 @@ service, and prints or exports what the service answers. It does not run studies
 | `fbf export <uuid>` | Write the simulations, the summary, or the months to CSV or JSON |
 | `fbf optimize <study.yaml>` | Send a study with withdrawal rates from 0 to 10 % |
 | `fbf highest-rates <uuid>` | Show the highest rate that reaches a target |
-| `fbf config` | Inspect or update the CLI configuration |
+| `fbf config` | Inspect or validate the CLI settings |
 
 Both `fbf` and `sim-retire` are registered as console entry points.
 
@@ -62,8 +62,8 @@ fbf status <uuid>
 fbf compare <uuid>
 ```
 
-If the service is not at `http://127.0.0.1:8765`, set its address with
-`fbf config set api.url <url>`.
+If the service is not at `http://127.0.0.1:8765`, edit `api.url` in
+[`fbf-cli.toml`](./fbf-cli.toml).
 
 More examples are in [examples/EXAMPLES.md](./examples/EXAMPLES.md).
 
@@ -91,11 +91,13 @@ Rules for contributors and agents are in [AGENTS.md](./AGENTS.md). The current s
 
 ```
 fbf-cli/
+├── fbf-cli.toml                     # settings of the CLI
 ├── src/
 │   └── fbf/
 │       └── cli/
 │           ├── __init__.py          # public CLI facade
 │           ├── main.py              # entry point and argument dispatch
+│           ├── settings.py          # load fbf-cli.toml
 │           ├── api_client.py        # HTTP client of fbf-api
 │           ├── study_file.py        # YAML studies to the definitions that are sent
 │           ├── error_handling.py    # exit codes and the errors that end a command
@@ -103,10 +105,9 @@ fbf-cli/
 │           └── commands/            # one module for each command, or small group
 ├── tests/
 │   ├── unit/                        # commands against a fake service over HTTP
-│   ├── integration/                 # configuration file, and a real fbf-api
+│   ├── integration/                 # settings files, and a real fbf-api
 │   └── contract/                    # architectural boundary assertions
 ├── examples/
-│   ├── configs/                     # sample CLI configuration
 │   └── studies/                     # sample YAML study configurations
 ├── docs/                            # decisions and roadmap
 ├── improvements/                    # open work, one card per item
@@ -122,7 +123,7 @@ fbf-cli/
 ## Architecture
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the architecture,
-including the Core boundary, exit codes, and configuration precedence.
+including the Core boundary, exit codes, and settings.
 
 ---
 

@@ -5,9 +5,8 @@ from __future__ import annotations
 import argparse
 from uuid import UUID
 
-from fbf.cli.api_client import ApiClient, RunAnswer
+from fbf.cli.api_client import ApiClient, RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.commands.run_command import print_run
 from fbf.cli.error_handling import ExitCode
 

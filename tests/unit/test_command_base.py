@@ -7,12 +7,13 @@ import argparse
 import pytest
 
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
+from fbf.cli.settings import Settings
 
 
 class TestBaseCommand:
     def test_execute_raises_not_implemented(self) -> None:
         cmd = BaseCommand()
-        ctx = ExecutionContext()
+        ctx = ExecutionContext(settings=Settings())
         args = argparse.Namespace()
         with pytest.raises(NotImplementedError):
             cmd.execute(ctx, args)
@@ -29,28 +30,12 @@ class TestBaseCommand:
 
 
 class TestExecutionContext:
-    def test_default_construction(self) -> None:
-        ctx = ExecutionContext()
-        assert ctx.verbose is False
-        assert ctx.debug is False
-        assert ctx.config_file is None
-
-    def test_custom_construction(self) -> None:
-        ctx = ExecutionContext(verbose=True, debug=True, config_file="config.yaml")
-        assert ctx.verbose is True
-        assert ctx.debug is True
-        assert ctx.config_file == "config.yaml"
+    def test_construction(self) -> None:
+        settings = Settings(api_url="http://127.0.0.1:9000")
+        ctx = ExecutionContext(settings=settings)
+        assert ctx.settings == settings
 
     def test_frozen_immutable(self) -> None:
-        ctx = ExecutionContext()
+        ctx = ExecutionContext(settings=Settings())
         with pytest.raises(AttributeError):
-            ctx.verbose = True  # type: ignore[misc]
-
-    def test_partial_custom(self) -> None:
-        ctx = ExecutionContext(verbose=True)
-        assert ctx.verbose is True
-        assert ctx.debug is False
-        assert ctx.config_file is None
-
-
-
+            ctx.settings = Settings()  # type: ignore[misc]

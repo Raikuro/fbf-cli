@@ -1,0 +1,4 @@
+# Settings of fbf-cli. Every command reads this file, unless --config names another one.
+
+# Address of fbf-api, which listens on the port of its fbf-api.toml.
+api.url = "http://127.0.0.1:8765"

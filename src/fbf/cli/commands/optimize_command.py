@@ -6,8 +6,8 @@ import argparse
 from dataclasses import replace
 from decimal import Decimal
 
+from fbf.cli.api_client import api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.commands.run_command import add_study_arguments, print_run
 from fbf.cli.error_handling import CommandError, ExitCode
 from fbf.cli.study_file import definition_text, read_study

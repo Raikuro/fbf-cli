@@ -9,9 +9,8 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
-from fbf.cli.api_client import RunAnswer
+from fbf.cli.api_client import RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_table
-from fbf.cli.commands.config_command import api_client
 from fbf.cli.error_handling import ExitCode
 
 _STATES = ("queued", "running", "paused", "completed", "failed", "cancelled")

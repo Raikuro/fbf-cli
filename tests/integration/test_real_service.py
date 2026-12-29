@@ -62,8 +62,8 @@ class Service:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         self.log = directory / "service.log"
-        self.config = directory / "config.yaml"
-        self.config.write_text(f"api:\n  url: http://127.0.0.1:{port}\n")
+        self.config = directory / "fbf-cli.toml"
+        self.config.write_text(f'api.url = "http://127.0.0.1:{port}"\n')
         settings = directory / "fbf-api.toml"
         settings.write_text(
             f"data_dir = {json.dumps(str(_DATA_DIR))}\nport = {port}\n"

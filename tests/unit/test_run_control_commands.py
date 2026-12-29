@@ -122,8 +122,8 @@ def test_invalid_uuid(
     service: FakeService,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    config = tmp_path / "config.yaml"
-    config.write_text("api:\n  url: http://127.0.0.1:8765\n", encoding="utf-8")
+    config = tmp_path / "fbf-cli.toml"
+    config.write_text('api.url = "http://127.0.0.1:8765"\n', encoding="utf-8")
 
     with pytest.raises(SystemExit) as raised:
         main(["--config", str(config), command, "not-a-uuid"])

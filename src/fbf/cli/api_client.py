@@ -8,13 +8,16 @@ import time
 from collections.abc import Iterator
 from decimal import Decimal
 from http.client import HTTPException
-from typing import Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import UUID
 
 from fbf.cli.error_handling import CommandError, ExitCode
+
+if TYPE_CHECKING:
+    from fbf.cli.commands.base import ExecutionContext
 
 # The service opens the whole study before it answers.
 _TIMEOUT_SECONDS = 120
@@ -25,7 +28,7 @@ To start it, in the checkout of fbf-api:
   docker compose up -d --wait
   fbf-api work    # in one terminal
   fbf-api serve   # in another terminal
-If it has another address, set api.url in the configuration file."""
+If it has another address, set api.url in fbf-cli.toml."""
 
 
 class EstimateAnswer(TypedDict):
@@ -282,3 +285,8 @@ class ApiClient:
             }
         )
         return cast(TrajectoriesAnswer, self._request("GET", f"/runs/{uuid}/trajectories?{query}"))
+
+
+def api_client(context: ExecutionContext) -> ApiClient:
+    """Return a client for the service of the settings."""
+    return ApiClient(context.settings.api_url)
