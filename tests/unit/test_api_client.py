@@ -41,7 +41,7 @@ def _raw_server(answer: bytes | None) -> tuple[str, threading.Thread, socket.soc
             while answer is None and connection.recv(4096):
                 pass
 
-    thread = threading.Thread(target=serve)
+    thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     return address, thread, server
 
