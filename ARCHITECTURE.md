@@ -20,7 +20,7 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
    └──► fbf-core ◄──────┘
 ```
 
-* `fbf-api` runs and stores the studies. The CLI has no other way to run one (D002).
+* `fbf-api` runs and stores the studies. The CLI has no other way to run one (D009).
 * The CLI uses Core only to read YAML studies, to write their definition, and to rank
   configurations. Core never imports the CLI and works without it.
 * The CLI does not import `fbf-api`: they share only the HTTP routes. It neither imports nor
