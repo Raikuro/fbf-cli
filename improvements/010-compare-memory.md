@@ -22,12 +22,29 @@ the study itself had the same cost.
 
 `--strategy` also reads the simulations of the configurations that it leaves out.
 
+## Decided by the owner (2026-12-29)
+
+Review the studies before deciding whether to do this card. `--group-by cohort` looks worth keeping, but not
+as the default. It is not the default today: that is `global`.
+
+## Review of the studies
+
+First search, on 2026-12-29, only in the documents and example studies of `fbf-core` and in the UI documents, not in
+the articles: none ranks configurations for each cohort. The nearest are two charts of Part 20 (1.2 and 2.4 in
+`ERN_METHODOLOGY.md`), which compare the withdrawal **rate** of each cohort, and have their own calculation. The largest article
+study has 3,780 configurations.
+
+Still to do: read the articles for comparisons by start date, and see which studies are large enough to need this card.
+
 ## Proposal
 
-Let the database calculate the mean wealth and the drawdowns of each configuration in
-`/runs/{uuid}/results`, which already has the successes, and rank those. Decide first whether anybody uses
-`--group-by cohort`: without it, no simulation has to be read. Until then, `--strategy` can ask for each
-configuration when it chooses a few.
+If the review confirms it:
+
+- The default grouping ranks what the database calculates for each configuration, such as the mean wealth and the
+  drawdowns, in `/runs/{uuid}/results`, which already has the successes. No simulation is read.
+- `--group-by cohort` stays as an option that reads the simulations, one group at a time if the order of
+  `/outcomes` allows it.
+- `--strategy` asks only for the configurations that it chooses.
 
 ## Risks
 

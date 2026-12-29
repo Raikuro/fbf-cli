@@ -5,11 +5,10 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 
 - **Done last:** the CLI is only a client of `fbf-api` (card 008, D009). It does not run or store studies.
 - **In progress:** nothing.
-- **Waiting for the owner:** whether a malformed configuration file must end every command with an error
-  ([007](improvements/007-ignored-settings.md)), and card
-  [010](improvements/010-compare-memory.md), which is only proposed.
-- **Next step:** [007](improvements/007-ignored-settings.md), which now has only what is left. The order of work of
-  the repositories is in `../fbf-core/docs/ROADMAP.md`.
+- **Waiting for the owner:** nothing. Card [010](improvements/010-compare-memory.md) needs a review of the studies
+  before the owner decides.
+- **Next step:** [007](improvements/007-ignored-settings.md): the settings move to a file of this repository. The order
+  of work of the repositories is in `../fbf-core/docs/ROADMAP.md`.
 
 ## Known test failures
 

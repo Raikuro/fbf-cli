@@ -12,5 +12,5 @@ reused. The next number is 011.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 007 | [Make every setting count](007-ignored-settings.md) | approved | medium | unassigned |
+| 007 | [Settings in the repository, and none ignored](007-ignored-settings.md) | approved | medium | unassigned |
 | 010 | [Compare large runs with less memory](010-compare-memory.md) | proposed | low | unassigned |
