@@ -8,9 +8,9 @@ propose a card; the owner approves it. A discarded card links to the decision
 that explains why.
 
 Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
-reused. The next number is 010.
+reused. The next number is 011.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 007 | [Commands ignore the database path and the output settings](007-ignored-settings.md) | approved | medium | unassigned |
-| 008 | [Use fbf-api to Run Studies](008-api-client.md) | approved | high | unassigned |
+| 007 | [Make every setting count](007-ignored-settings.md) | approved | medium | unassigned |
+| 010 | [Compare large runs with less memory](010-compare-memory.md) | proposed | low | unassigned |

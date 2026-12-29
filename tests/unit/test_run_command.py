@@ -94,7 +94,7 @@ def test_study_file_errors_do_not_send(
         assert "Invalid study" in stderr
 
 
-@pytest.mark.parametrize("capital", ["abc", "NaN", "Infinity"])
+@pytest.mark.parametrize("capital", ["abc", "NaN", "Infinity", "0", "-5"])
 def test_initial_capital_errors_do_not_send(
     capital: str,
     service: FakeService,
@@ -102,10 +102,7 @@ def test_initial_capital_errors_do_not_send(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert cli(
-        "run",
-        "examples/studies/basic_minimal.yaml",
-        "--initial-capital",
-        capital,
+        "run", "examples/studies/basic_minimal.yaml", f"--initial-capital={capital}"
     ) == ExitCode.VALIDATION_ERROR
     assert service.requests == []
     assert "--initial-capital must be a number" in capsys.readouterr().err

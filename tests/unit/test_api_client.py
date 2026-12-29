@@ -298,3 +298,33 @@ def test_trajectories_path_and_query(service: FakeService) -> None:
         "first_cohort": "3",
         "cohorts": "4",
     }
+
+
+def test_asks_again_when_the_service_is_busy(
+    service: FakeService, cli: RunCli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("fbf.cli.api_client.time.sleep", waits.append)
+    service.headers["Retry-After"] = "5"
+    service.refuse("GET", f"/runs/{UUID}", 503, "busy")
+    service.refuse("GET", f"/runs/{UUID}", 503, "busy")
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+
+    assert cli("status", UUID) == ExitCode.SUCCESS
+    assert waits == [5, 5]
+
+
+def test_stops_asking_a_service_that_is_always_busy(
+    service: FakeService,
+    cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("fbf.cli.api_client.time.sleep", lambda _: None)
+    monkeypatch.setattr("fbf.cli.api_client._BUSY_ATTEMPTS", 3)
+    service.headers["Retry-After"] = "5"
+    service.refuse("GET", f"/runs/{UUID}", 503, "too many requests are waiting")
+
+    assert cli("status", UUID) == ExitCode.SERVICE_ERROR
+    assert len(service.requests) == 4
+    assert "too many requests are waiting" in capsys.readouterr().err

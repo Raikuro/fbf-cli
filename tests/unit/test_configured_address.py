@@ -35,6 +35,8 @@ def test_final_slash_works(
         "null",
         "[http://x]",
         "not-a-url",
+        "http://host/a b",
+        "http://höst",
     ],
 )
 def test_wrong_api_url(

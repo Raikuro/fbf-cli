@@ -6,7 +6,7 @@ import argparse
 import csv
 import json
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fbf.cli.api_client import RunAnswer
@@ -34,7 +34,7 @@ def _table_row(run: RunAnswer) -> tuple[str, ...]:
         run["state"],
         f"{run['units']:,}",
         f"{100 * run['batches_completed'] // total if total else 0} %",
-        f"{datetime.fromisoformat(run['created_at']):%Y-%m-%d %H:%M}",
+        f"{datetime.fromisoformat(run['created_at']).astimezone(UTC):%Y-%m-%d %H:%M}",
     )
 
 
@@ -58,7 +58,7 @@ class ListCommand(BaseCommand):
         runs = [run for page in api_client(context).runs(state) for run in page["runs"]]
         if args.format == "table":
             if runs:
-                headers = ("Run", "Study", "State", "Simulations", "Progress", "Created")
+                headers = ("Run", "Study", "State", "Simulations", "Progress", "Created (UTC)")
                 print_table(headers, map(_table_row, runs))
             else:
                 print("No runs found")

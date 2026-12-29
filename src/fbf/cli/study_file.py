@@ -29,7 +29,7 @@ def read_study(path: str) -> StudyConfiguration:
         mark = getattr(error, "problem_mark", None)
         line = "" if mark is None else f", line {mark.line + 1}"
         raise _invalid(f"Invalid YAML in {path}{line}") from error
-    except (ValueError, TypeError) as error:
+    except (ValueError, TypeError, RecursionError) as error:
         raise _invalid(f"Invalid study in {path}: {error}") from error
 
 
@@ -39,8 +39,8 @@ def definition_text(config: StudyConfiguration, initial_capital: str) -> str:
         capital = Decimal(initial_capital)
     except InvalidOperation:
         capital = Decimal("NaN")
-    if not capital.is_finite():
-        raise _invalid(f"--initial-capital must be a number, not '{initial_capital}'")
+    if not capital.is_finite() or capital <= 0:
+        raise _invalid(f"--initial-capital must be a number above 0, not '{initial_capital}'")
     try:
         return StudyDefinition(config, Money(capital, Currency.EUR)).to_text()
     except (ValueError, TypeError) as error:

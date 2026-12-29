@@ -89,9 +89,9 @@ def test_ranks_by_success_and_then_by_wealth(
     assert "Strategies:     3" in output
     # B and C survive both cohorts, and C ends with more. Its drawdowns are not known.
     assert _rows(output) == [
-        ["1", _C, "100.0%", "€2,000,000", "N/A", "N/A"],
-        ["2", _B, "100.0%", "€1,300,000", "-40.0%", "-30.0%"],
-        ["3", _A, "50.0%", "€500,000", "-30.0%", "-30.0%"],
+        ["1", _C, "100.00%", "€2,000,000", "N/A", "N/A"],
+        ["2", _B, "100.00%", "€1,300,000", "-40.00%", "-30.00%"],
+        ["3", _A, "50.00%", "€500,000", "-30.00%", "-30.00%"],
     ]
 
 

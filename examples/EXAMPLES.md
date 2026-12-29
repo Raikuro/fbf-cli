@@ -2,12 +2,8 @@
 
 Studies to run from the repository root. Each file explains its own configuration.
 
-The CLI has no built-in dataset. Point `--data-dir` at a dataset directory, such as the
-ERN data in a sibling `fbf-core` checkout. The format is in `fbf-core/DATASETS.md`.
-
-```bash
-DATA=../fbf-core/data/inputs/ern
-```
+The CLI sends them to `fbf-api`, which must be running and has the data: see its
+[README](../../fbf-api/README.md).
 
 | Study | Shows |
 |---|---|
@@ -15,32 +11,40 @@ DATA=../fbf-core/data/inputs/ern
 | [`sweep_equity_allocation.yaml`](studies/sweep_equity_allocation.yaml) | a sweep over equity allocations |
 | [`multi_policy.yaml`](studies/multi_policy.yaml) | several allocations to compare |
 | [`optimize_swr.yaml`](studies/optimize_swr.yaml) | the search for the safe withdrawal rate |
-| [`ern_grid.yaml`](studies/ern_grid.yaml) | the full ERN grid, more than 300,000 units |
+| [`ern_grid.yaml`](studies/ern_grid.yaml) | the full ERN grid, more than 300,000 simulations |
 
 ## Commands
 
+`run` and `optimize` print the UUID of the run, which the other commands need.
+
 ```bash
-# Check a definition
-sim-retire --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
+# Check a study, and see its size and memory
+fbf validate examples/studies/multi_policy.yaml
 
-# Show the plan without executing it
-sim-retire --data-dir "$DATA" run --dry-run examples/studies/basic_minimal.yaml
+# Run it. The command ends at once
+fbf run examples/studies/multi_policy.yaml
 
-# Execute it
-sim-retire --data-dir "$DATA" run examples/studies/basic_minimal.yaml
+# Follow it, stop it for a while, and continue it
+fbf status <uuid>
+fbf pause <uuid>
+fbf resume <uuid>
 
-# Compare all configurations
-sim-retire --data-dir "$DATA" compare examples/studies/multi_policy.yaml
+# When it is completed: success rates, a ranking, and a file with every simulation
+fbf results <uuid>
+fbf compare <uuid>
+fbf export <uuid>
+
+# The months of one configuration
+fbf export <uuid> --data months --configuration 0
 
 # Find the safe withdrawal rate
-sim-retire --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
+fbf optimize examples/studies/optimize_swr.yaml
+fbf highest-rates <uuid> --target 0.95
 
 # Check a configuration file
-sim-retire config validate --file examples/configs/config.yaml
+fbf config validate --file examples/configs/config.yaml
 ```
-
-Results are stored in `~/.sim-retire/studies.db`. Use `sim-retire list` to see them.
 
 ## Known defects
 
-- [Most configuration values have no effect](../improvements/007-ignored-settings.md).
+- [Only the address of the service has an effect in the configuration file](../improvements/007-ignored-settings.md).

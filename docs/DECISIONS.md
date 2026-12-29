@@ -10,15 +10,15 @@ in place. When it no longer applies, delete it. Git keeps the old text.
 
 ## Decision Index
 
-Cite decisions by number. A new decision takes the next number, D009, with the heading
+Cite decisions by number. A new decision takes the next number, D010, with the heading
 `## Dnnn. <Title>` and a row here. Numbers of deleted decisions are not reused.
 
 | No. | Decision |
 |---|---|
 | D001 | [CLI Framework: argparse over click](#cli-framework-argparse-over-click) |
-| D002 | [Compare and Optimize Persist Summary-Grade Results](#compare-and-optimize-persist-summary-grade-results) |
 | D003 | [Generic Grid Per-Cell Output](#generic-grid-per-cell-output) |
 | D007 | [D007. CI Trigger and Development Version](#d007-ci-trigger-and-development-version) |
+| D009 | [D009. Only a Client of fbf-api](#d009-only-a-client-of-fbf-api) |
 
 ---
 
@@ -35,37 +35,9 @@ subcommands, shell completion) but adds a runtime dependency.
 
 ---
 
-## Compare and Optimize Persist Summary-Grade Results
-
-**Decision:** `compare` and `optimize` persist aggregate execution
-statistics (success/failure counts, final wealth, drawdown) without per-month
-timelines. `run --persist-study` is the only command that materializes and
-stores full per-month timelines.
-
-**Why:** The single Numba execution path produces empty timelines unless
-timeline materialization is explicitly requested, and both commands render
-only aggregate metrics. No CLI consumer (`list`, `export`) reads per-month
-timelines from a stored comparison or optimization. Requesting whole-plan
-timeline materialization for comparison/optimization grids would be infeasible
-at research scale and is bounded by the `max_materialized_units` safety guard.
-Both commands therefore encode the summary-only contract explicitly through
-`ExecutionOptions.summary_only=True`, which is fail-closed: if timeline
-materialization ever defaults on, the mutually exclusive options raise instead
-of silently persisting whole-plan timelines.
-
-**Alternatives rejected:** Materializing whole-plan timelines for
-compare/optimize — infeasible at grid scale and would trip the
-`max_materialized_units` guard.
-
-**Consequence:** Persisted compare/optimize results round-trip as
-summary-grade results (statistics only). Use `run --persist-study` when full
-monthly trajectories are required.
-
----
-
 ## Generic Grid Per-Cell Output
 
-**Decision:** Cell keys are derived from all parameter names in the unit
+**Decision:** In the output of `results`, cell keys are derived from all parameter names in the unit
 configuration. The ERN axes come first; other axes follow in sorted order.
 
 **Why:** A fixed three-axis output would merge units that differ on a fourth axis into
@@ -86,3 +58,22 @@ because the local gate already checks each change.
 
 **Consequence:** Between releases nothing checks Python 3.13 or a clean environment
 automatically. Start the workflow by hand after a risky dependency or packaging change.
+
+---
+
+## D009. Only a Client of fbf-api
+
+**Decision:** The CLI sends studies to `fbf-api` and reads its answers. It has no local mode, does not
+wait for a run, and has no data directory. `validate` asks the service for an estimate. `optimize`
+sends a study with a grid of rates (D048 of `fbf-core`), and `highest-rates` and `compare` read a
+completed run. The HTTP client uses only the standard library.
+
+**Why:** A run in the CLI process ends with the terminal, and its results were in a database that no
+other client used. One gateway gives one queue, one memory limit, and one place for the results.
+
+**Alternatives rejected:** A local mode when the service does not answer, because there would be two
+ways to run and store a study. Waiting for the result, because the service answers at once and a run can
+take long. An HTTP library, because a few JSON requests do not need one.
+
+**Consequence:** Without the service only `config` works, and the error says how to start it. Scripts
+that read results from the output of `run` must ask for them when the run is completed.

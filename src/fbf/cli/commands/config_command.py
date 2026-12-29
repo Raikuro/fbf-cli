@@ -21,7 +21,7 @@ _API_URL_ERROR = "api.url must be an http or https URL"
 
 
 def _is_api_url(value: object) -> bool:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.isascii() or not value.isprintable() or " " in value:
         return False
     try:
         parts = urlsplit(value)

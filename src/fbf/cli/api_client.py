@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import time
 from collections.abc import Iterator
 from decimal import Decimal
 from http.client import HTTPException
@@ -17,6 +18,8 @@ from fbf.cli.error_handling import CommandError, ExitCode
 
 # The service opens the whole study before it answers.
 _TIMEOUT_SECONDS = 120
+# How many times to ask again when the service is busy and says how long to wait.
+_BUSY_ATTEMPTS = 60
 _HOW_TO_START = """\
 To start it, in the checkout of fbf-api:
   docker compose up -d --wait
@@ -155,9 +158,17 @@ def _refusal(url: str, status: int, raw: bytes) -> ServiceError:
         message = str(json.loads(raw)["error"]["message"])
     except (ValueError, LookupError, TypeError):
         return _does_not_look_like_the_service(url, status)
-    if status in (400, 422):
+    if status in (400, 413, 422):
         return ServiceError(message, ExitCode.VALIDATION_ERROR)
     return ServiceError(message, ExitCode.SERVICE_ERROR if status >= 500 else ExitCode.ERROR)
+
+
+class _Busy(ServiceError):
+    """The service refused the request for now, and said when to ask again."""
+
+    def __init__(self, message: str, seconds: int) -> None:
+        super().__init__(message, ExitCode.SERVICE_ERROR)
+        self.seconds = seconds
 
 
 class ApiClient:
@@ -169,6 +180,14 @@ class ApiClient:
         self._opener = build_opener(ProxyHandler({}))
 
     def _request(self, method: str, path: str, definition_text: str | None = None) -> Any:
+        for _ in range(_BUSY_ATTEMPTS):
+            try:
+                return self._request_once(method, path, definition_text)
+            except _Busy as busy:
+                time.sleep(busy.seconds)
+        return self._request_once(method, path, definition_text)
+
+    def _request_once(self, method: str, path: str, definition_text: str | None) -> Any:
         url = self._base_url
         body = None if definition_text is None else definition_text.encode()
         request = Request(url + path, data=body, method=method)
@@ -180,7 +199,11 @@ class ApiClient:
                 raw = response.read()
         except HTTPError as error:
             with contextlib.suppress(HTTPException, OSError):
-                raise _refusal(url, error.code, error.read()) from error
+                refusal = _refusal(url, error.code, error.read())
+                wait = error.headers.get("Retry-After", "")
+                if error.code == 503 and wait.isdecimal():
+                    raise _Busy(str(refusal), int(wait)) from error
+                raise refusal from error
             raise _does_not_look_like_the_service(url, error.code) from error
         except URLError as error:  # it could not connect, or send the request
             raise ServiceError(
@@ -238,9 +261,14 @@ class ApiClient:
         path = f"/runs/{uuid}/highest-rates?{urlencode({'target': target})}"
         return cast(HighestRatesAnswer, self._request("GET", path))
 
-    def outcomes(self, uuid: UUID) -> Iterator[OutcomePageAnswer]:
+    def outcomes(
+        self, uuid: UUID, configuration_index: int | None = None
+    ) -> Iterator[OutcomePageAnswer]:
         """Yield every page of the simulations, by configuration and cohort."""
-        return self._pages(f"/runs/{uuid}/outcomes", {"limit": 10_000}, "after")
+        query: dict[str, str | int] = {"limit": 10_000}
+        if configuration_index is not None:
+            query["configuration_index"] = configuration_index
+        return self._pages(f"/runs/{uuid}/outcomes", query, "after")
 
     def trajectories(
         self, uuid: UUID, configuration_index: int, first_cohort: int, cohorts: int

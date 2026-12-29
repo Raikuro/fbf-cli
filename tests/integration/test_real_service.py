@@ -201,7 +201,8 @@ def test_a_study_from_its_file_to_its_exported_results(
 
     comparison = output("compare", run)
     assert "equity_allocation=0.6" in comparison
-    assert f"{len(study.cohorts)}" in comparison
+    for count in failed:
+        assert f"{Decimal(132 - count) / 132:.2%}" in comparison
 
     rates = output("highest-rates", search, "--target", "0.95")
     assert rates.count("equity_allocation=") == 3

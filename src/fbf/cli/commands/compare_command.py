@@ -78,7 +78,7 @@ def _format_metric(name: str, value: Decimal | None, currency: str) -> str:
         return "N/A"
     if name == "final_wealth":
         return f"{'€' if currency == 'EUR' else currency + ' '}{value:,.0f}"
-    return f"{value if name == 'success_rate' else -abs(value):.1%}"
+    return f"{value if name == 'success_rate' else -abs(value):.2%}"
 
 
 def _print_report(report: StrategyComparisonReport, currency: str) -> None:

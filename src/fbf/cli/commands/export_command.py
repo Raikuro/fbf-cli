@@ -26,22 +26,22 @@ type _Row = Mapping[str, Any]
 
 def _outcomes(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -> Iterator[_Row]:
     parameters = _parameter_columns(chosen)
-    for page in client.outcomes(uuid):
+    only = chosen[0]["configuration_index"] if len(chosen) == 1 else None
+    for page in client.outcomes(uuid, only):
         for outcome in page["outcomes"]:
             index = outcome["configuration_index"]
-            if index in parameters:
-                yield {
-                    "configuration_index": index,
-                    **parameters[index],
-                    "cohort_index": outcome["cohort_index"],
-                    "cohort_date": outcome["cohort_date"],
-                    "success": outcome["success"],
-                    "failure_month": outcome["failure_month"],
-                    "failure_state": outcome["failure_state"],
-                    "final_wealth": outcome["final_wealth"],
-                    "max_drawdown": outcome["max_drawdown"],
-                    "months_simulated": outcome["months_simulated"],
-                }
+            yield {
+                "configuration_index": index,
+                **parameters[index],
+                "cohort_index": outcome["cohort_index"],
+                "cohort_date": outcome["cohort_date"],
+                "success": outcome["success"],
+                "failure_month": outcome["failure_month"],
+                "failure_state": outcome["failure_state"],
+                "final_wealth": outcome["final_wealth"],
+                "max_drawdown": outcome["max_drawdown"],
+                "months_simulated": outcome["months_simulated"],
+            }
 
 
 def _summary(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -> Iterator[_Row]:
@@ -159,6 +159,7 @@ class ExportCommand(BaseCommand):
         path: Path = args.output
         if path.is_dir() or not path.suffix:
             path = path / f"{args.uuid}_{args.data}.{args.format}"
+        path = path.resolve()  # to write where a link points, and keep the link
         # A failure halfway must not leave half a file, nor change an older one.
         temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         try:

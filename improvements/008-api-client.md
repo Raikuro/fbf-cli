@@ -1,6 +1,6 @@
 # 008 - Use fbf-api to Run Studies
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** high
 - **Created:** 2026-12-28
@@ -27,8 +27,12 @@ Whether to wait is not a choice of the CLI: the API is the gateway and always an
 - Unit and integration tests against a test API. Article results are tested only in fbf-core.
 
 ## Acceptance criteria
-- [ ] The CLI contains no code to run or store studies
-- [ ] `run` returns the UUID without waiting for the result
-- [ ] A run continues after the terminal closes
-- [ ] An interrupted run can be resumed from the CLI
-- [ ] D002, which describes storage in the CLI, is deleted
+- [x] The CLI contains no code to run or store studies
+- [x] `run` returns the UUID without waiting for the result
+- [x] A run continues after the terminal closes
+- [x] An interrupted run can be resumed from the CLI
+- [x] D002, which describes storage in the CLI, is deleted
+
+## Resolution
+Done on 2026-12-29: D009 in `docs/DECISIONS.md`. `tests/integration/test_real_service.py` sends a study to a real
+service with no worker, pauses and resumes it, and compares the results with those of Core.

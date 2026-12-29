@@ -36,7 +36,7 @@ def _row(item: HighestRateAnswer) -> tuple[str, str, str]:
     # Without a higher rate that fails, the limit can be above those of the study.
     at_least = ">= " if item["next_rate"] is None else ""
     rate = at_least + _percentage(Decimal(item["withdrawal_rate"]))
-    return parameters, rate, f"{Decimal(item['successes']) / item['simulations']:.1%}"
+    return parameters, rate, f"{Decimal(item['successes']) / item['simulations']:.2%}"
 
 
 class HighestRatesCommand(BaseCommand):

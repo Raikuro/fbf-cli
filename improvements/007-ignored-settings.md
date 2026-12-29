@@ -1,38 +1,43 @@
-# 007 - Commands Ignore the Database Path and the Output Settings
+# 007 - Make Every Setting Count
 
 - **Status:** approved
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-28
-- **Related:** none
+- **Related:** D009
 
 ## Motivation
 
-Several settings are accepted and then have no effect:
+The only setting that a command reads is `api.url`. The others are accepted and have no effect:
 
-- `database.path` in the configuration file, which `config validate` even requires.
-  `run`, `compare`, `optimize`, `list`, and `export` always use
-  `~/.sim-retire/studies.db` (`_DEFAULT_DB_PATH` in each command).
-- `output.default_format` and `output.default_directory`. Only `run` reads them, together
-  with its `--format` and `--output-dir` flags, and it never uses the result.
-- `--output-dir` of `optimize`.
-- `logging` and `execution` in the configuration file.
-- `--resume` of `run`. Improvement 008 adds a real one.
+- `output.default_format`, `output.default_directory`, and `logging.level`. `config validate` even
+  requires them, so a file with only a correct `api.url` is reported as wrong.
+- `execution`, any unknown name, and an old `database` section.
+- `--verbose` and `--debug`.
+
+A file that is malformed is ignored in silence, as `ARCHITECTURE.md` says. Now the file chooses the service
+that receives a study, so a mistake in it can send the study to the default address. A path that is a
+directory or cannot be read ends with code 1 instead of 3.
 
 ## Proposal
 
-Resolve the database path through `load_configuration` in one shared place. Remove the
-flags and values that no command needs.
+- Keep only the settings that a command uses, and report any other name.
+- `export` could take its format and directory from `output`; otherwise remove them.
+- A file that exists and cannot be used ends every command with code 3. A file that does not exist still
+  means the defaults. This changes section 5 of `ARCHITECTURE.md` and needs the approval of the owner.
+- Remove what is left without use, such as `Configuration.to_dict`.
 
 ## Risks
 
-Users who set the value would start to see a different database.
+A file with old settings would be reported until they are removed from it.
 
 ## Tests
 
-Set the value in a temporary file and check that `run`, `list`, and `export` use it.
+Set each value in a temporary file and check what the commands do with it. Malformed, unreadable, and missing
+files, with `status` and with `config validate`.
 
 ## Acceptance criteria
 
-- [ ] Every command that opens the database uses the configured path.
-- [ ] No configuration value is accepted and then ignored.
+- [ ] No configuration value or global option is accepted and then ignored.
+- [ ] A file with only `api.url` is valid.
+- [ ] A malformed file is never ignored in silence.

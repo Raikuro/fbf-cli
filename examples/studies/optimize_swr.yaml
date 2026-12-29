@@ -1,11 +1,11 @@
 # Example 4: SWR optimisation.
 #
-# ``optimize`` searches for the highest withdrawal rate that reaches the target
-# success rate. It needs exactly one value per array; the withdrawal rate in the
-# file is only the declared starting value.
+# ``optimize`` replaces the withdrawal rate of the file with a grid from 0 to 10 %.
+# ``highest-rates`` then gives the highest one that reaches any target.
 #
 # Run:
-#   sim-retire --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
+#   fbf optimize examples/studies/optimize_swr.yaml
+#   fbf highest-rates <uuid> --target 0.95
 
 metadata:
   name: "SWR for a 75/25 Portfolio"

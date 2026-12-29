@@ -6,7 +6,7 @@
 # each unit receives.
 #
 # Validate:
-#   sim-retire --data-dir "$DATA" validate examples/studies/ern_grid.yaml
+#   fbf validate examples/studies/ern_grid.yaml
 
 metadata:
   name: "ERN SWR Full Grid"

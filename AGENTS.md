@@ -1,8 +1,8 @@
 # AGENTS.md — fbf-cli Agent Guide
 
 This is the standalone `fbf-cli` repository.
-It contains the command-line interface, command implementations, YAML loaders,
-and presentation layer for the FIRE Backtesting Framework.
+It contains the command-line interface of the FIRE Backtesting Framework, a client of
+`fbf-api`.
 
 ---
 
@@ -23,8 +23,9 @@ and presentation layer for the FIRE Backtesting Framework.
 1. **Never import Core internals (Tier 3).** CLI production code may only import:
    - `fbf.core` (Tier 1 root facade)
    - `fbf.core.domain`, `fbf.core.domain.model`, `fbf.core.domain.policies` (Tier 2)
-   - `fbf.core.study`, `fbf.core.execution`, `fbf.core.optimization`, `fbf.core.persistence`, `fbf.core.research` (Tier 2)
-   - **Forbidden:** `fbf.core.study.internal`, `fbf.core.execution.pipeline.steps`, and all other Tier 3 paths.
+   - `fbf.core.study`, `fbf.core.optimization`, `fbf.core.research` (Tier 2)
+   - **Forbidden:** `fbf.core.execution` and `fbf.core.persistence`, because `fbf-api` runs and stores
+     studies (D009), and all Tier 3 paths.
 2. **Never copy or re-implement Core business logic** in CLI.
    If the CLI needs a calculation, it belongs in `fbf-core`.
 3. **Core owns YAML parsing.** `fbf.core.study.builder.load_yaml` performs the
@@ -43,22 +44,16 @@ and presentation layer for the FIRE Backtesting Framework.
 
 | What you need | How to import |
 |---------------|--------------|
-| Study config and build | `from fbf.core.study import StudyConfiguration, build_study_plan, load_yaml` |
-| Execute a plan | `from fbf.core.execution import ExecutionOptions, execute_study_plan` |
-| Optimise SWR | `from fbf.core.optimization import SWROptimizer` |
+| Study configuration | `from fbf.core import StudyConfiguration, StudyDefinition` |
+| YAML | `from fbf.core.study import load_yaml` |
 | Compare strategies | `from fbf.core.optimization import StrategyComparator` |
 | Domain types | `from fbf.core.domain import Money, Currency` |
-| Policy types | `from fbf.core.domain.policies import ...` |
-| Persistence | `from fbf.core.persistence import SQLiteRepository` |
 | Study internals | **Forbidden**: use the `fbf.core.study` facade |
 
 ### Test-level Tier-3 access
 
-CLI **tests** may import a small set of Core Tier-3 modules (fixtures,
-persistence round-trips, strategy-equivalence contracts). That set is explicit
-and documented in `tests/contract/test_cli_boundaries.py`
-(`_ALLOWED_TEST_TIER3_MODULES`). **Never** extend that list without a
-justification, and **never** use any Tier-3 module in CLI production code.
+CLI **tests** use only the modules above and Tier 1. An exception needs a justified entry in
+`_ALLOWED_TEST_TIER3_MODULES` of `tests/contract/test_cli_boundaries.py`, which is empty.
 
 ---
 
@@ -148,14 +143,16 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
 
 ## Adding a New CLI Test
 
-* Unit tests (per-command): `tests/unit/test_<command>_command.py`
-* Integration tests (multi-command workflows): `tests/integration/`
+* Unit tests (per-command): `tests/unit/test_<command>_command.py`, with the fake service of
+  `tests/support.py`
+* A real service: `tests/integration/test_real_service.py`. It starts `fbf-api` and an empty
+  PostgreSQL in Docker from the installed checkout `../fbf-api`, or the one in `FBF_API_DIR`, and
+  is skipped without it. CI does not have it.
 * Boundary contract tests: `tests/contract/`
 
 ### Heavyweight ERN tests
 
-The ERN replication and full-grid tests live in `fbf-core/tests/functional/`, with
-their own subprocess harness for `sim-retire`. Do not add heavyweight workloads here.
+The ERN replication and full-grid tests live in `fbf-core/tests/functional/`. Do not add heavyweight workloads here.
 See "Heavyweight ERN Workloads" in `fbf-core/AGENTS.md`.
 
 ---

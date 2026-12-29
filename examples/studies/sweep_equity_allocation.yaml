@@ -5,9 +5,8 @@
 # 90%) — each one is actually executed.
 #
 # Run:
-#   sim-retire --data-dir "$DATA" validate examples/studies/sweep_equity_allocation.yaml
-#   sim-retire --data-dir "$DATA" run --dry-run examples/studies/sweep_equity_allocation.yaml
-#   sim-retire --data-dir "$DATA" run examples/studies/sweep_equity_allocation.yaml
+#   fbf validate examples/studies/sweep_equity_allocation.yaml
+#   fbf run examples/studies/sweep_equity_allocation.yaml
 
 metadata:
   name: "Equity Allocation Sweep"

@@ -4,9 +4,8 @@
 # configuration per cohort with a 30-year horizon.
 #
 # Run:
-#   sim-retire --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
-#   sim-retire --data-dir "$DATA" run --dry-run examples/studies/basic_minimal.yaml
-#   sim-retire --data-dir "$DATA" run examples/studies/basic_minimal.yaml
+#   fbf validate examples/studies/basic_minimal.yaml
+#   fbf run examples/studies/basic_minimal.yaml
 
 metadata:
   name: "Minimal Single-Strategy Study"

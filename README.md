@@ -7,9 +7,9 @@ Framework (`fbf`).
 
 ## Overview
 
-`fbf-cli` provides the user-facing entry points, command dispatch, YAML study
-loading, and human-readable output formatting. It consumes `fbf-core` as a
-normal Python package dependency and adds `pyyaml` for study-file parsing.
+`fbf-cli` is a client of `fbf-api`, the service that runs the studies in the background
+and stores their results. It reads YAML studies with `fbf-core`, sends them to the
+service, and prints or exports what the service answers. It does not run studies itself.
 
 ---
 
@@ -17,13 +17,17 @@ normal Python package dependency and adds `pyyaml` for study-file parsing.
 
 | Command | Description |
 |---------|-------------|
-| `fbf run <study.yaml>` | Execute a study: run all cohorts, show summary, optionally persist results |
-| `fbf validate <study.yaml>` | Validate YAML configuration without executing |
-| `fbf compare <study.yaml>` | Compare multiple withdrawal strategies |
-| `fbf optimize <study.yaml>` | Optimise for maximum safe withdrawal rate |
-| `fbf list` | List saved studies from the study repository |
-| `fbf export <study-id>` | Export study results to CSV or JSON |
-| `fbf config` | Inspect or update CLI configuration |
+| `fbf validate <study.yaml>` | Check a study and show its size and memory, without running it |
+| `fbf run <study.yaml>` | Send a study, print the UUID of its run, and end |
+| `fbf status <uuid>` | Show the state and progress of a run |
+| `fbf pause`, `resume`, `cancel <uuid>` | Stop a run for a while, continue it, or end it for good |
+| `fbf list` | List the runs |
+| `fbf results <uuid>` | Show the success rate of each configuration |
+| `fbf compare <uuid>` | Rank the configurations of a completed run |
+| `fbf export <uuid>` | Write the simulations, the summary, or the months to CSV or JSON |
+| `fbf optimize <study.yaml>` | Send a study with withdrawal rates from 0 to 10 % |
+| `fbf highest-rates <uuid>` | Show the highest rate that reaches a target |
+| `fbf config` | Inspect or update the CLI configuration |
 
 Both `fbf` and `sim-retire` are registered as console entry points.
 
@@ -43,22 +47,23 @@ pip install -e .
 * Python ≥ 3.13
 * `fbf-core[numba]`
 * `pyyaml >= 6.0`
+* `fbf-api` running on this computer
 
 ---
 
 ## Quick Start
 
-The CLI has no built-in dataset: point `--data-dir` at one, such as the ERN data in a
-sibling `fbf-core` checkout.
+Start `fbf-api` first, as its [README](../fbf-api/README.md) explains. The service has the data.
 
 ```bash
-DATA=../fbf-core/data/inputs/ern
-
-fbf --data-dir "$DATA" validate examples/studies/basic_minimal.yaml
-fbf --data-dir "$DATA" run examples/studies/basic_minimal.yaml
-fbf --data-dir "$DATA" optimize examples/studies/optimize_swr.yaml
-fbf list
+fbf validate examples/studies/multi_policy.yaml
+fbf run examples/studies/multi_policy.yaml   # prints the UUID of the run
+fbf status <uuid>
+fbf compare <uuid>
 ```
+
+If the service is not at `http://127.0.0.1:8765`, set its address with
+`fbf config set api.url <url>`.
 
 More examples are in [examples/EXAMPLES.md](./examples/EXAMPLES.md).
 
@@ -91,22 +96,14 @@ fbf-cli/
 │       └── cli/
 │           ├── __init__.py          # public CLI facade
 │           ├── main.py              # entry point and argument dispatch
-│           ├── error_handling.py    # ExitCode enum and error formatting
-│           ├── progress.py          # progress display utilities
+│           ├── api_client.py        # HTTP client of fbf-api
+│           ├── study_file.py        # YAML studies to the definitions that are sent
+│           ├── error_handling.py    # exit codes and the errors that end a command
 │           ├── py.typed             # PEP 561 marker
-│           ├── commands/            # sub-command implementations
-│           │   ├── base.py
-│           │   ├── run_command.py
-│           │   ├── validate_command.py
-│           │   ├── compare_command.py
-│           │   ├── optimize_command.py
-│           │   ├── list_command.py
-│           │   ├── export_command.py
-│           │   └── config_command.py
+│           └── commands/            # one module for each command, or small group
 ├── tests/
-│   ├── unit/                        # per-command unit tests
-│   ├── integration/                 # end-to-end workflow tests
-│   ├── benchmarks/                  # performance tests
+│   ├── unit/                        # commands against a fake service over HTTP
+│   ├── integration/                 # configuration file, and a real fbf-api
 │   └── contract/                    # architectural boundary assertions
 ├── examples/
 │   ├── configs/                     # sample CLI configuration

@@ -20,7 +20,7 @@ def _get_version() -> str:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="sim-retire",
+        prog="fbf",
         description="FIRE Backtesting Framework CLI",
     )
     parser.add_argument(

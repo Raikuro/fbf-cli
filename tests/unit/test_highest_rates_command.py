@@ -36,7 +36,7 @@ def test_normal_answer(
         "",
         "Parameters             │ Highest rate │ Survived",
         "───────────────────────┼──────────────┼─────────",
-        "equity_allocation=0.75 │ 4.3%         │ 95.0%",
+        "equity_allocation=0.75 │ 4.3%         │ 95.00%",
     ]
     assert service.requests[0].query == {"target": "0.95"}
 
@@ -94,5 +94,5 @@ def test_null_rate_and_unbounded_rate(
     output = capsys.readouterr().out
     assert [[cell.strip() for cell in line.split("│")] for line in output.splitlines()[4:]] == [
         ["all", "none", "N/A"],
-        ["horizon=30", ">= 10%", "100.0%"],
+        ["horizon=30", ">= 10%", "100.00%"],
     ]

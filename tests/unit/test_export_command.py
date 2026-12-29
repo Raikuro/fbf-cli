@@ -85,8 +85,8 @@ def test_export_outcomes_csv(
         "max_drawdown": "0.1",
         "months_simulated": "360",
     }
-    assert service.requests[-2].query == {"limit": "10000"}
-    assert service.requests[-1].query == {"limit": "10000", "after": "after"}
+    assert service.requests[-2].query == {"limit": "10000", "configuration_index": "0"}
+    assert service.requests[-1].query["after"] == "after"
 
 
 def test_export_summary(
@@ -265,8 +265,9 @@ def test_export_one_configuration_of_a_study_with_different_parameters(
     results["configurations"].append(other)
     service.answer("GET", f"/runs/{UUID}/results", results)
     service.answer("GET", f"/runs/{UUID}", run_answer())
-    page = {"complete": True, "outcomes": [_outcome(0), _outcome(1)], "next": None}
-    service.answer("GET", f"/runs/{UUID}/outcomes", page)
+    for outcomes in ([_outcome(0), _outcome(1)], [_outcome(1)]):
+        page = {"complete": True, "outcomes": outcomes, "next": None}
+        service.answer("GET", f"/runs/{UUID}/outcomes", page)
     path = tmp_path / "rows.json"
 
     assert cli("export", UUID, "--format", "json", "--output", path) == ExitCode.SUCCESS
@@ -278,8 +279,8 @@ def test_export_one_configuration_of_a_study_with_different_parameters(
         cli("export", UUID, "--format", "json", "--output", path, "--configuration", 1)
         == ExitCode.SUCCESS
     )
-    (row,) = json.loads(path.read_text())["rows"]
-    assert row["configuration_index"] == 1
+    # The service chooses the simulations, and the CLI does not read the others.
+    assert service.requests[-1].query == {"limit": "10000", "configuration_index": "1"}
 
 
 def test_export_where_it_cannot_write(
@@ -291,3 +292,22 @@ def test_export_where_it_cannot_write(
 
     assert cli("export", UUID, "--output", tmp_path / "file" / "rows.csv") == ExitCode.ERROR
     assert "Cannot write" in capsys.readouterr().err
+
+
+def test_export_to_a_directory_with_a_suffix_and_through_a_link(
+    service: FakeService, cli: RunCli, tmp_path: Path
+) -> None:
+    service.answer("GET", f"/runs/{UUID}/results", _results())
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+    directory = tmp_path / "results.d"
+    directory.mkdir()
+    assert cli("export", UUID, "--data", "summary", "--output", directory) == ExitCode.SUCCESS
+    written = directory / f"{UUID}_summary.csv"
+    expected = written.read_text()
+
+    written.write_text("older")
+    link = tmp_path / "link.csv"
+    link.symlink_to(written)
+    assert cli("export", UUID, "--data", "summary", "--output", link) == ExitCode.SUCCESS
+    assert link.is_symlink()
+    assert written.read_text() == expected

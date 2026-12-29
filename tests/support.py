@@ -30,6 +30,7 @@ class FakeService(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.url = f"http://127.0.0.1:{self.server_port}"
         self.requests: list[ReceivedRequest] = []
+        self.headers: dict[str, str] = {}  # sent with every answer
         self.answers: dict[tuple[str, str], list[tuple[int, Any]]] = {}
 
     def answer(self, method: str, path: str, body: Any, status: int = 200) -> None:
@@ -63,6 +64,8 @@ class _Handler(BaseHTTPRequestHandler):
         raw = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))
+        for name, value in self.server.headers.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(raw)
 

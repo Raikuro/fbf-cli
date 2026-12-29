@@ -40,7 +40,7 @@ def test_list_table(
     service.answer(
         "GET",
         "/runs",
-        {"runs": [_run("Named", "2026-12-29T10:07:00+00:00")], "next": None},
+        {"runs": [_run("Named", "2026-12-29T11:07:00+01:00")], "next": None},
     )
     assert cli("list") == ExitCode.SUCCESS
     output = capsys.readouterr().out
