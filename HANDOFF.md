@@ -3,12 +3,11 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** the CLI is only a client of `fbf-api` (card 008, D009). It does not run or store studies.
+- **Done last:** the settings are in `fbf-cli.toml`, and none is ignored (card 007, D010).
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing. Card [010](improvements/010-compare-memory.md) needs a review of the studies
   before the owner decides.
-- **Next step:** [007](improvements/007-ignored-settings.md): the settings move to a file of this repository. The order
-  of work of the repositories is in `../fbf-core/docs/ROADMAP.md`.
+- **Next step:** nothing here. The order of work of the repositories is in `../fbf-core/docs/ROADMAP.md`.
 
 ## Known test failures
 
