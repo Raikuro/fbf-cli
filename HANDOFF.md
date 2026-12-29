@@ -17,7 +17,4 @@ None.
 
 ## Environment notes
 
-- `superagente-web` must be cloned next to this repository.
-- Quotas are in `../AGENT_AVAILABILITY.md`, outside Git. Read it before calling any
-  implementer.
 - The `.venv` uses Python 3.14, while CI uses 3.13 and runs only for releases (D007).

@@ -18,8 +18,7 @@ Cite decisions by number. A new decision takes the next number, D009, with the h
 | D001 | [CLI Framework: argparse over click](#cli-framework-argparse-over-click) |
 | D002 | [Compare and Optimize Persist Summary-Grade Results](#compare-and-optimize-persist-summary-grade-results) |
 | D003 | [Generic Grid Per-Cell Output](#generic-grid-per-cell-output) |
-| D005 | [D005. Adopt the Shared Agent Workflow](#d005-adopt-the-shared-agent-workflow) |
-| D007 | [D007. Run CI Only for Releases and Use Development Versions](#d007-run-ci-only-for-releases-and-use-development-versions) |
+| D007 | [D007. CI Trigger and Development Version](#d007-ci-trigger-and-development-version) |
 
 ---
 
@@ -76,42 +75,14 @@ one cell.
 
 ---
 
-## D005. Adopt the Shared Agent Workflow
+## D007. CI Trigger and Development Version
 
-**Decision:** The general way of working lives only in the private repository
-`Raikuro/superagente-web`, cloned next to this one. [`AGENTS.md`](../AGENTS.md)
-references it, holds the rules specific to this repository, and wins where they
-differ. Claude Code coordinates: it reviews diffs, runs the gate, and commits.
-External agent CLIs implement assignments on their free tiers; Claude subagents are
-the last resort.
+**Decision:** `.github/workflows/ci.yml` runs on `v*` tags and by manual start, not on
+pushes or pull requests. The three FBF packages stay at `0.1.0.dev0` until the owner
+releases 0.1.0.
 
-**Why:** One copy serves every project and computer. The owner wants external CLIs to
-implement.
-
-**Alternatives rejected:** A copy in each repository, because every change must then be
-repeated. A Git submodule, because it needs a pinned commit in every repository and
-breaks public clones. Moving `.claude/agents/` and `tools/` out, because Claude Code
-reads agents from the project and the gate must work in a public clone. Paid tiers.
-
-**Consequence:** Never buy credits, enable paid overage, add a payment method, or
-switch to a paid API key. Public contributors cannot see the general guides, so
-`AGENTS.md` must be enough on its own. The reference is not pinned: a change there
-applies to every project at once. Rewriting history, tagging, and publishing need the
-owner's explicit authorization.
-
----
-
-## D007. Run CI Only for Releases and Use Development Versions
-
-**Decision:** Tests run locally during development and on GitHub only for releases:
-`.github/workflows/ci.yml` runs on `v*` tags and by manual start, not on pushes or
-pull requests. The three FBF packages stay at `0.1.0.dev0` until the owner releases
-0.1.0.
-
-**Why:** Running CI on every push repeats the local gate and costs agent tokens. A
-development version does not claim to be released.
-
-**Alternatives rejected:** `0.1.0-SNAPSHOT`, because it is not a valid Python version.
+**Why:** The shared way of working (H003 in `superagente-web`) runs CI only for releases,
+because the local gate already checks each change.
 
 **Consequence:** Between releases nothing checks Python 3.13 or a clean environment
 automatically. Start the workflow by hand after a risky dependency or packaging change.

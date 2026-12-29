@@ -114,7 +114,6 @@ fbf-cli/
 ├── docs/                            # decisions and roadmap
 ├── improvements/                    # open work, one card per item
 ├── tools/                           # worktree, test, and quality-gate scripts
-├── .claude/agents/                  # agent definitions
 ├── ARCHITECTURE.md
 ├── AGENTS.md
 ├── HANDOFF.md
