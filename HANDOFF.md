@@ -9,7 +9,7 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 - **Waiting for the owner:** nothing. Every open card is approved.
 - **Next step:** follow the order of work of the three repositories in
   `../fbf-core/docs/ROADMAP.md`. It continues in `fbf-core`; the next card here is
-  [008](improvements/008-api-client.md), which waits for `fbf-core` card 017.
+  [008](improvements/008-api-client.md), which can start: `fbf-api` exists. Its `optimize` part waits for `fbf-api` card 004.
 
 ## Known test failures
 
