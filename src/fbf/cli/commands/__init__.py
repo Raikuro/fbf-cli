@@ -2,6 +2,9 @@
 
 from fbf.cli.commands.base import BaseCommand
 from fbf.cli.commands.config_command import ConfigCommand
+from fbf.cli.commands.export_command import ExportCommand
+from fbf.cli.commands.list_command import ListCommand
+from fbf.cli.commands.results_command import ResultsCommand
 from fbf.cli.commands.run_command import RunCommand
 from fbf.cli.commands.run_control_commands import (
     CancelCommand,
@@ -19,4 +22,7 @@ COMMANDS: dict[str, type[BaseCommand]] = {
     "pause": PauseCommand,
     "resume": ResumeCommand,
     "cancel": CancelCommand,
+    "list": ListCommand,
+    "results": ResultsCommand,
+    "export": ExportCommand,
 }
