@@ -4,7 +4,7 @@
 - **Version:** unassigned
 - **Priority:** high
 - **Created:** 2026-12-28
-- **Related:** improvement 007; fbf-api improvement 004; fbf-core improvement 019
+- **Related:** improvement 007; fbf-api D006; fbf-core improvement 019
 
 ## Motivation
 `run`, `compare`, and `optimize` each run and store studies in the CLI process. Closing the
