@@ -54,10 +54,10 @@ def test_refuses_a_study_with_explicit_experiments(
     study.write_text(
         "metadata: {name: Fixed}\n"
         "cohorts: {horizon_years: [30]}\n"
-        "allocation_policy: {type: ConstantAllocationPolicy}\n"
+        "allocation_policy: {type: ConstantAllocationPolicy, equity_allocation: [0.75]}\n"
         "withdrawal_policy: {type: FixedRealWithdrawalPolicy}\n"
         "experiments:\n"
-        "  - {equity_allocation: 0.75, withdrawal_rate: 0.04}\n",
+        "  - {id: one, withdrawal_rate: 0.04, final_value_target: 0}\n",
         encoding="utf-8",
     )
     assert cli("optimize", study) == ExitCode.VALIDATION_ERROR
