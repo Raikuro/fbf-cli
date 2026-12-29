@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 
@@ -10,17 +11,7 @@ from dataclasses import dataclass
 class ExecutionContext:
     verbose: bool = False
     debug: bool = False
-    data_dir: str | None = None
     config_file: str | None = None
-
-
-def require_data_dir(context: ExecutionContext) -> str:
-    """Return the configured dataset directory or raise a validation error."""
-    if context.data_dir is None:
-        raise ValueError(
-            "A Dataset Directory is required; pass --data-dir explicitly."
-        )
-    return context.data_dir
 
 
 class BaseCommand:
@@ -32,3 +23,10 @@ class BaseCommand:
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
         raise NotImplementedError
+
+
+def print_fields(fields: Mapping[str, str | None]) -> None:
+    """Print aligned lines, without those that have no value."""
+    for name, value in fields.items():
+        if value is not None:
+            print(f"{name + ':':<16}{value}")

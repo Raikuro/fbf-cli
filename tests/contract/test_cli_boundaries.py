@@ -25,9 +25,7 @@ _TIER12_CORE_MODULES = {
     "fbf.core.domain.model",
     "fbf.core.domain.policies",
     "fbf.core.study",
-    "fbf.core.execution",
     "fbf.core.optimization",
-    "fbf.core.persistence",
     "fbf.core.research",
 }
 
@@ -37,36 +35,7 @@ _TIER12_CORE_MODULES = {
 # never used by CLI production code (enforced by
 # test_cli_only_imports_public_core_api).  Each entry is a deliberate test
 # fixture/contract dependency, not an accidental boundary breach.
-_ALLOWED_TEST_TIER3_MODULES = {
-    # Concrete domain value objects constructed by CLI test fixtures.
-    "fbf.core.domain.model.allocation",
-    "fbf.core.domain.model.asset",
-    "fbf.core.domain.model.dataset",
-    "fbf.core.domain.model.market_snapshot",
-    "fbf.core.domain.model.money",
-    "fbf.core.domain.model.portfolio",
-    # Comparison-result types for compare/optimize output contracts.
-    "fbf.core.domain.optimizer.types",
-    # Concrete policy implementations for study fixtures.
-    "fbf.core.domain.policies.allocation_policy",
-    "fbf.core.domain.policies.decisions",
-    "fbf.core.domain.policies.withdrawal_policy",
-    # Simulation result/timeline construction for persistence round-trips.
-    "fbf.core.execution.pipeline.simulation",
-    "fbf.core.execution.pipeline.simulation_context",
-    "fbf.core.execution.result",
-    # SWR optimizer internals exercised by the optimize command tests.
-    "fbf.core.optimization.swr_optimizer",
-    # Persistence round-trip fixtures and error mapping.
-    "fbf.core.persistence.studies.sqlite",
-    "fbf.core.persistence.studies.sqlite.errors",
-    "fbf.core.persistence.studies.sqlite.sqlite_repository",
-    # Study-internal fixtures (cohorts, experiments, parameters, plan).
-    "fbf.core.study.internal.cohort.specification",
-    "fbf.core.study.internal.experiment.definition",
-    "fbf.core.study.internal.parameter.configuration",
-    "fbf.core.study.plan",
-}
+_ALLOWED_TEST_TIER3_MODULES: set[str] = set()
 
 
 def _iter_py_files(root: Path) -> list[Path]:

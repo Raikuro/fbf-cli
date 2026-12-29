@@ -21,9 +21,6 @@ import yaml
 
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
-from tests.fixtures.cli_harness import patch_cli_dataset
-
-from .helpers import make_dataset
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -54,7 +51,7 @@ class TestConfigYamlParsing:
     ) -> None:
         cfg = _make_config(
             tmp_path / "anchors.yaml",
-            database={"path": "test.db"},
+            api={"url": "http://127.0.0.1:8765"},
             output={
                 "default_format": "csv",
                 "default_directory": "./results",
@@ -117,7 +114,7 @@ class TestConfigYamlParsing:
         """Null values in config produce validation errors."""
         path = tmp_path / "nulls.yaml"
         path.write_text(
-            "database:\n  path: null\noutput:\n  default_format: csv\n"
+            "api:\n  url: null\noutput:\n  default_format: csv\n"
             "  default_directory: null\nexecution:\n  default_timeout: 4\n"
             "logging:\n  level: INFO\n",
             encoding="utf-8",
@@ -125,7 +122,7 @@ class TestConfigYamlParsing:
         rc = main(["config", "validate", "--file", str(path)])
         assert rc == ExitCode.CONFIGURATION_ERROR
         out = capsys.readouterr().out
-        assert "database.path" in out
+        assert "api.url" in out
         assert "output.default_directory" in out
 
 
@@ -137,11 +134,11 @@ class TestConfigYamlParsing:
 class TestConfigurationValidation:
     """Each required field produces specific error messages."""
 
-    def test_validate_missing_database_section(
+    def test_validate_without_api_section_uses_the_default(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         path = _make_config(
-            tmp_path / "no_db.yaml",
+            tmp_path / "no_api.yaml",
             output={
                 "default_format": "csv",
                 "default_directory": "./results",
@@ -150,16 +147,16 @@ class TestConfigurationValidation:
             logging={"level": "INFO"},
         )
         rc = main(["config", "validate", "--file", str(path)])
-        assert rc == ExitCode.CONFIGURATION_ERROR
+        assert rc == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "database section is required" in out
+        assert "Configuration is valid" in out
 
     def test_validate_missing_output_default_directory(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         path = _make_config(
             tmp_path / "no_out_dir.yaml",
-            database={"path": "test.db"},
+            api={"url": "http://127.0.0.1:8765"},
             output={"default_format": "csv"},
             execution={"default_timeout": 4},
             logging={"level": "INFO"},
@@ -174,7 +171,7 @@ class TestConfigurationValidation:
     ) -> None:
         path = _make_config(
             tmp_path / "no_log.yaml",
-            database={"path": "test.db"},
+            api={"url": "http://127.0.0.1:8765"},
             output={
                 "default_format": "csv",
                 "default_directory": "./results",
@@ -192,7 +189,7 @@ class TestConfigurationValidation:
     ) -> None:
         path = _make_config(
             tmp_path / "extra_fields.yaml",
-            database={"path": "test.db"},
+            api={"url": "http://127.0.0.1:8765"},
             output={
                 "default_format": "csv",
                 "default_directory": "./results",
@@ -211,14 +208,14 @@ class TestConfigurationValidation:
     ) -> None:
         cfg = tmp_path / "all_errors.yaml"
         cfg.write_text(
-            "database:\n  path: 123\noutput:\n"
+            "api:\n  url: 123\noutput:\n"
             "  default_format: csv\nexecution:\n  default_timeout: 4\n",
             encoding="utf-8",
         )
         rc = main(["config", "validate", "--file", str(cfg)])
         assert rc == ExitCode.CONFIGURATION_ERROR
         out = capsys.readouterr().out
-        assert "database.path must be a string" in out
+        assert "api.url must be an http or https URL" in out
         assert "output.default_directory must be a string" in out
         assert "logging.level must be a string" in out
 
@@ -282,14 +279,14 @@ class TestConfigValueTypes:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         rc_set = main(
-            _config_args(cfg_path) + ["config", "set", "database.path", "/custom/path.db"]
+            _config_args(cfg_path) + ["config", "set", "api.url", "http://localhost:9000"]
         )
         assert rc_set == ExitCode.SUCCESS
 
-        rc_get = main(_config_args(cfg_path) + ["config", "get", "database.path"])
+        rc_get = main(_config_args(cfg_path) + ["config", "get", "api.url"])
         assert rc_get == ExitCode.SUCCESS
         out = capsys.readouterr().out
-        assert "database.path: /custom/path.db" in out
+        assert "api.url: http://localhost:9000" in out
 
     def test_list_shows_all_set_values(
         self,
@@ -345,14 +342,14 @@ class TestConfigPersistence:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         assert (
-            main(_config_args(cfg_path) + ["config", "set", "database.path", "my.db"])
+            main(_config_args(cfg_path) + ["config", "set", "api.url", "http://localhost:1"])
             == ExitCode.SUCCESS
         )
 
         raw = cfg_path.read_text(encoding="utf-8")
         data = yaml.safe_load(raw)
         assert isinstance(data, dict)
-        assert data["database"]["path"] == "my.db"
+        assert data["api"]["url"] == "http://localhost:1"
 
     def test_multiple_keys_accumulate(
         self,
@@ -405,7 +402,7 @@ class TestConfigCliInteraction:
     ) -> None:
         cfg = _make_config(
             tmp_path / "cfg.yaml",
-            database={"path": "test.db"},
+            api={"url": "http://127.0.0.1:8765"},
             output={
                 "default_format": "csv",
                 "default_directory": "./results",
@@ -415,54 +412,6 @@ class TestConfigCliInteraction:
         )
         rc = main(["--config", str(cfg), "config", "validate", "--file", str(cfg)])
         assert rc == ExitCode.SUCCESS
-
-    def test_config_flag_with_run_dry_run(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        cfg = tmp_path / "cfg.yaml"
-        cfg.write_text("key: value\n", encoding="utf-8")
-        study = tmp_path / "study.yaml"
-        study.write_text(
-            "metadata:\n  name: T\n"
-            "dataset:\n  identifier: v1\n"
-            "cohorts:\n  horizon_years: [1]\n"
-            "allocation_policy:\n  type: ConstantAllocationPolicy\n  equity_allocation: [0.5]\n"
-            "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
-            encoding="utf-8",
-        )
-        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-        rc = main(["--config", str(cfg), "run", "--dry-run", str(study)])
-        assert rc == ExitCode.SUCCESS
-
-    def test_config_flag_with_list(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        cfg = tmp_path / "cfg.yaml"
-        cfg.write_text("key: value\n", encoding="utf-8")
-        monkeypatch.setattr(
-            "fbf.cli.commands.list_command._DEFAULT_DB_PATH",
-            str(tmp_path / "studies.db"),
-        )
-        rc = main(["--config", str(cfg), "list"])
-        # --config is accepted; list initializes the schema and finds no studies
-        assert rc == ExitCode.SUCCESS
-
-    def test_config_flag_with_export(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        cfg = tmp_path / "cfg.yaml"
-        cfg.write_text("key: value\n", encoding="utf-8")
-        monkeypatch.setattr(
-            "fbf.cli.commands.export_command._DEFAULT_DB_PATH",
-            str(tmp_path / "studies.db"),
-        )
-        rc = main(["--config", str(cfg), "export", "NonexistentID"])
-        assert rc != ExitCode.SUCCESS
 
     def test_config_flag_with_nonexistent_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -539,7 +488,7 @@ class TestConfigEdgeCases:
     ) -> None:
         path = _make_config(
             tmp_path / "minimal.yaml",
-            database={"path": "x"},
+            api={"url": "http://127.0.0.1:8765"},
             output={"default_format": "x", "default_directory": "x"},
             execution={"default_timeout": 1},
             logging={"level": "x"},
@@ -554,7 +503,7 @@ class TestConfigEdgeCases:
     ) -> None:
         path = tmp_path / "config.txt"
         path.write_text(
-            "database:\n  path: test.db\n"
+            "api:\n  url: http://127.0.0.1:8765\n"
             "output:\n  default_format: csv\n  default_directory: ./r\n"
             "execution:\n  default_timeout: 4\n"
             "logging:\n  level: INFO\n",
@@ -572,100 +521,6 @@ class TestConfigEdgeCases:
 class TestConfigPrecedenceAndIsolation:
     """Precedence hierarchy (CLI > config file > defaults) and file isolation."""
 
-    def test_precedence_no_cli_no_config_uses_defaults(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """1. No CLI value + no config value -> hard-coded default."""
-        nonexistent = tmp_path / "nonexistent.yaml"
-        study = tmp_path / "study.yaml"
-        study.write_text(
-            "metadata:\n  name: T\n"
-            "dataset:\n  identifier: v1\n"
-            "cohorts:\n  horizon_years: [1]\n"
-            "allocation_policy:\n  type: ConstantAllocationPolicy\n  equity_allocation: [0.5]\n"
-            "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
-            encoding="utf-8",
-        )
-        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-        rc = main(["--config", str(nonexistent), "run", "--dry-run", str(study)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "Estimated Time:" in out
-        assert "workers" not in out
-
-    def test_precedence_config_over_defaults(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """2. Config value present + no CLI value -> config value wins over default."""
-        cfg = _make_config(
-            tmp_path / "custom_config.yaml",
-            execution={"default_timeout": 8},
-            output={"default_format": "json", "default_directory": "./custom_out"},
-        )
-        study = tmp_path / "study.yaml"
-        study.write_text(
-            "metadata:\n  name: T\n"
-            "dataset:\n  identifier: v1\n"
-            "cohorts:\n  horizon_years: [1]\n"
-            "allocation_policy:\n  type: ConstantAllocationPolicy\n  equity_allocation: [0.5]\n"
-            "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
-            encoding="utf-8",
-        )
-        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-        rc = main(["--config", str(cfg), "run", "--dry-run", str(study)])
-        assert rc == ExitCode.SUCCESS
-        out = capsys.readouterr().out
-        assert "DRY RUN" in out
-
-    def test_precedence_cli_over_config(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """3. CLI value present + config value present -> CLI value wins."""
-        cfg = _make_config(
-            tmp_path / "custom_config.yaml",
-            execution={"default_timeout": 8},
-        )
-        study = tmp_path / "study.yaml"
-        study.write_text(
-            "metadata:\n  name: T\n"
-            "dataset:\n  identifier: v1\n"
-            "cohorts:\n  horizon_years: [1]\n"
-            "allocation_policy:\n  type: ConstantAllocationPolicy\n  equity_allocation: [0.5]\n"
-            "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
-            encoding="utf-8",
-        )
-        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-        with pytest.raises(SystemExit) as excinfo:
-            main(["--config", str(cfg), "run", "--workers", "4", "--dry-run", str(study)])
-        assert excinfo.value.code == 2
-
-    def test_explicit_config_file_isolation(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """4. Explicit --config FILE -> values come from that file."""
-        cfg1 = _make_config(tmp_path / "cfg1.yaml", execution={"default_timeout": 8})
-        cfg2 = _make_config(tmp_path / "cfg2.yaml", execution={"default_timeout": 2})
-        study = tmp_path / "study.yaml"
-        study.write_text(
-            "metadata:\n  name: T\n"
-            "dataset:\n  identifier: v1\n"
-            "cohorts:\n  horizon_years: [1]\n"
-            "allocation_policy:\n  type: ConstantAllocationPolicy\n  equity_allocation: [0.5]\n"
-            "withdrawal_policy:\n  type: ConstantWithdrawalPolicy\n  withdrawal_rate: [0.04]\n",
-            encoding="utf-8",
-        )
-        patch_cli_dataset(monkeypatch, tmp_path, make_dataset(24))
-
-        rc1 = main(["--config", str(cfg1), "run", "--dry-run", str(study)])
-        assert rc1 == ExitCode.SUCCESS
-        out1 = capsys.readouterr().out
-        assert "DRY RUN" in out1
-
-        rc2 = main(["--config", str(cfg2), "run", "--dry-run", str(study)])
-        assert rc2 == ExitCode.SUCCESS
-        out2 = capsys.readouterr().out
-        assert "DRY RUN" in out2
-
     def test_config_subcommands_operate_on_selected_file(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -673,7 +528,7 @@ class TestConfigPrecedenceAndIsolation:
         cfg = tmp_path / "selected.yaml"
         _make_config(
             cfg,
-            database={"path": "db.sqlite"},
+            api={"url": "http://127.0.0.1:8765"},
             output={"default_format": "csv", "default_directory": "./res"},
             execution={"default_timeout": 4},
             logging={"level": "INFO"},

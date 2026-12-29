@@ -5,8 +5,8 @@
 #
 # Precedence: CLI flags > config file > built-in defaults.
 
-database:
-  path: ~/.sim-retire/studies.db
+api:
+  url: http://127.0.0.1:8765
 
 output:
   default_format: csv

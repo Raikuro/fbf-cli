@@ -1,0 +1,256 @@
+"""HTTP client for the fbf-api service."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+from collections.abc import Iterator
+from decimal import Decimal
+from http.client import HTTPException
+from typing import Any, TypedDict, cast
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import ProxyHandler, Request, build_opener
+from uuid import UUID
+
+from fbf.cli.error_handling import CommandError, ExitCode
+
+# The service opens the whole study before it answers.
+_TIMEOUT_SECONDS = 120
+_HOW_TO_START = """\
+To start it, in the checkout of fbf-api:
+  docker compose up -d --wait
+  fbf-api work    # in one terminal
+  fbf-api serve   # in another terminal
+If it has another address, set api.url in the configuration file."""
+
+
+class EstimateAnswer(TypedDict):
+    study_name: str
+    simulations: int
+    run_bytes: int
+    batch_units: int
+    batch_bytes: int
+    batches: int
+    workers: int
+
+
+class MemoryAnswer(TypedDict):
+    units: int
+    run_bytes: int
+    batch_units: int
+    batch_bytes: int
+
+
+class RunAnswer(TypedDict):
+    uuid: str
+    study_name: str
+    definition_hash: str
+    data_hash: str
+    core_version: str
+    state: str
+    units: int
+    batches_total: int
+    batches_completed: int
+    estimate: MemoryAnswer
+    workers: int
+    created_at: str
+    started_at: str | None
+    finished_at: str | None
+    error: str | None
+
+
+class RunPageAnswer(TypedDict):
+    runs: list[RunAnswer]
+    next: str | None
+
+
+class ConfigurationAnswer(TypedDict):
+    configuration_index: int
+    parameters: dict[str, int | bool | str]
+    simulations: int
+    successes: int
+    lowest_final_wealth: str | None
+    median_final_wealth: str | None
+    highest_final_wealth: str | None
+    currency: str
+
+
+class ResultsAnswer(TypedDict):
+    complete: bool
+    configurations: list[ConfigurationAnswer]
+
+
+class HighestRateAnswer(TypedDict):
+    parameters: dict[str, int | bool | str]
+    withdrawal_rate: str | None
+    next_rate: str | None
+    configuration_index: int | None
+    simulations: int
+    successes: int | None
+
+
+class HighestRatesAnswer(TypedDict):
+    target: str
+    rates: list[HighestRateAnswer]
+
+
+class OutcomeFields(TypedDict):
+    configuration_index: int
+    cohort_index: int
+    success: bool
+    failure_month: int | None
+    failure_state: str | None
+    final_wealth: str
+    max_drawdown: float | None
+    months_simulated: int
+
+
+class OutcomeAnswer(OutcomeFields):
+    cohort_date: str
+
+
+class OutcomePageAnswer(TypedDict):
+    complete: bool
+    outcomes: list[OutcomeAnswer]
+    next: str | None
+
+
+class MonthAnswer(TypedDict):
+    date: str
+    wealth: str
+    withdrawal: str | None
+    drawdown: float | None
+    equity_weight: str | None
+    loan: str | None
+    net_worth: str | None
+
+
+class CohortAnswer(TypedDict):
+    cohort_index: int
+    cohort_date: str
+    outcome: OutcomeFields
+    months: list[MonthAnswer]
+
+
+class TrajectoriesAnswer(TypedDict):
+    configuration_index: int
+    first_cohort: int
+    cohorts: list[CohortAnswer]
+
+
+class ServiceError(CommandError):
+    """The service did not answer, or refused the request."""
+
+
+def _does_not_look_like_the_service(url: str, status: int) -> ServiceError:
+    return ServiceError(
+        f"{url} does not look like fbf-api (HTTP {status}).", ExitCode.SERVICE_ERROR
+    )
+
+
+def _refusal(url: str, status: int, raw: bytes) -> ServiceError:
+    """Return the error for an answer that is not 2xx."""
+    try:
+        message = str(json.loads(raw)["error"]["message"])
+    except (ValueError, LookupError, TypeError):
+        return _does_not_look_like_the_service(url, status)
+    if status in (400, 422):
+        return ServiceError(message, ExitCode.VALIDATION_ERROR)
+    return ServiceError(message, ExitCode.SERVICE_ERROR if status >= 500 else ExitCode.ERROR)
+
+
+class ApiClient:
+    """The routes of fbf-api that the CLI uses."""
+
+    def __init__(self, base_url: str) -> None:
+        self._base_url = base_url.rstrip("/")
+        # The service is on this computer, where a proxy of the environment has no place.
+        self._opener = build_opener(ProxyHandler({}))
+
+    def _request(self, method: str, path: str, definition_text: str | None = None) -> Any:
+        url = self._base_url
+        body = None if definition_text is None else definition_text.encode()
+        request = Request(url + path, data=body, method=method)
+        if body is not None:
+            request.add_header("Content-Type", "application/json")
+        try:
+            with self._opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
+                status = response.status
+                raw = response.read()
+        except HTTPError as error:
+            with contextlib.suppress(HTTPException, OSError):
+                raise _refusal(url, error.code, error.read()) from error
+            raise _does_not_look_like_the_service(url, error.code) from error
+        except URLError as error:  # it could not connect, or send the request
+            raise ServiceError(
+                f"fbf-api does not answer at {url}. {error.reason}\n{_HOW_TO_START}",
+                ExitCode.SERVICE_ERROR,
+            ) from error
+        except (HTTPException, OSError) as error:  # the request was already sent
+            message = f"fbf-api does not answer at {url}. {error}"
+            if (method, path) == ("POST", "/runs"):
+                message += "\nThe run may exist. See the runs with: fbf list"
+            raise ServiceError(message, ExitCode.SERVICE_ERROR) from error
+        try:
+            return json.loads(raw)
+        except ValueError as error:
+            raise _does_not_look_like_the_service(url, status) from error
+
+    def _pages(self, path: str, query: dict[str, str | int], cursor: str) -> Iterator[Any]:
+        """Follow ``next``, which goes back to the service in the parameter ``cursor``."""
+        while True:
+            page = self._request("GET", f"{path}?{urlencode(query)}")
+            yield page
+            if page["next"] is None:
+                return
+            query[cursor] = page["next"]
+
+    def create_run(self, definition_text: str) -> RunAnswer:
+        return cast(RunAnswer, self._request("POST", "/runs", definition_text))
+
+    def estimate(self, definition_text: str) -> EstimateAnswer:
+        return cast(EstimateAnswer, self._request("POST", "/estimates", definition_text))
+
+    def run(self, uuid: UUID) -> RunAnswer:
+        return cast(RunAnswer, self._request("GET", f"/runs/{uuid}"))
+
+    def pause(self, uuid: UUID) -> RunAnswer:
+        return cast(RunAnswer, self._request("POST", f"/runs/{uuid}/pause"))
+
+    def resume(self, uuid: UUID) -> RunAnswer:
+        return cast(RunAnswer, self._request("POST", f"/runs/{uuid}/resume"))
+
+    def cancel(self, uuid: UUID) -> RunAnswer:
+        return cast(RunAnswer, self._request("POST", f"/runs/{uuid}/cancel"))
+
+    def runs(self, state: str | None = None) -> Iterator[RunPageAnswer]:
+        """Yield every page of the runs, newest first."""
+        query: dict[str, str | int] = {"limit": 200}
+        if state is not None:
+            query["state"] = state
+        return self._pages("/runs", query, "before")
+
+    def results(self, uuid: UUID) -> ResultsAnswer:
+        return cast(ResultsAnswer, self._request("GET", f"/runs/{uuid}/results"))
+
+    def highest_rates(self, uuid: UUID, target: Decimal) -> HighestRatesAnswer:
+        path = f"/runs/{uuid}/highest-rates?{urlencode({'target': target})}"
+        return cast(HighestRatesAnswer, self._request("GET", path))
+
+    def outcomes(self, uuid: UUID) -> Iterator[OutcomePageAnswer]:
+        """Yield every page of the simulations, by configuration and cohort."""
+        return self._pages(f"/runs/{uuid}/outcomes", {"limit": 10_000}, "after")
+
+    def trajectories(
+        self, uuid: UUID, configuration_index: int, first_cohort: int, cohorts: int
+    ) -> TrajectoriesAnswer:
+        """Return the months of at most 100 cohorts of one configuration."""
+        query = urlencode(
+            {
+                "configuration_index": configuration_index,
+                "first_cohort": first_cohort,
+                "cohorts": cohorts,
+            }
+        )
+        return cast(TrajectoriesAnswer, self._request("GET", f"/runs/{uuid}/trajectories?{query}"))

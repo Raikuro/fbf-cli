@@ -100,9 +100,6 @@ class TestSharedOptions:
         rc = main(["--debug", "echo", "hello"])
         assert rc == ExitCode.SUCCESS
 
-    def test_data_dir_option(self) -> None:
-        rc = main(["--data-dir", "datasets", "echo", "hello"])
-        assert rc == ExitCode.SUCCESS
 
 
 # ---------------------------------------------------------------------------

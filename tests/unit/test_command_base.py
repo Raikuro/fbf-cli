@@ -33,13 +33,13 @@ class TestExecutionContext:
         ctx = ExecutionContext()
         assert ctx.verbose is False
         assert ctx.debug is False
-        assert ctx.data_dir is None
+        assert ctx.config_file is None
 
     def test_custom_construction(self) -> None:
-        ctx = ExecutionContext(verbose=True, debug=True, data_dir="/data")
+        ctx = ExecutionContext(verbose=True, debug=True, config_file="config.yaml")
         assert ctx.verbose is True
         assert ctx.debug is True
-        assert ctx.data_dir == "/data"
+        assert ctx.config_file == "config.yaml"
 
     def test_frozen_immutable(self) -> None:
         ctx = ExecutionContext()
@@ -50,7 +50,7 @@ class TestExecutionContext:
         ctx = ExecutionContext(verbose=True)
         assert ctx.verbose is True
         assert ctx.debug is False
-        assert ctx.data_dir is None
+        assert ctx.config_file is None
 
 
 

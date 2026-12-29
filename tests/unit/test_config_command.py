@@ -13,7 +13,7 @@ from fbf.cli.error_handling import ExitCode
 
 def test_config_load_yaml() -> None:
     """Test configuration loading from YAML."""
-    config_data = {"database": {"path": "test.db"}, "output": {"default_format": "csv"}}
+    config_data = {"api": {"url": "http://127.0.0.1:8765"}, "output": {"default_format": "csv"}}
 
     with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
         yaml.dump(config_data, f)
@@ -23,7 +23,7 @@ def test_config_load_yaml() -> None:
         from fbf.cli.commands.config_command import _load_config_yaml
         loaded = _load_config_yaml(temp_path)
 
-        assert loaded["database"]["path"] == "test.db"
+        assert loaded["api"]["url"] == "http://127.0.0.1:8765"
         assert loaded["output"]["default_format"] == "csv"
     finally:
         temp_path.unlink()
@@ -32,7 +32,7 @@ def test_config_load_yaml() -> None:
 def test_config_from_dict() -> None:
     """Test Configuration.from_dict() creates proper model."""
     data = {
-        "database": {"path": "~/.sim-retire/config.yaml"},
+        "api": {"url": "http://127.0.0.1:8765"},
         "output": {"default_format": "csv", "default_directory": "./results/"},
         "execution": {"default_timeout": 4, "max_units": 16},
         "logging": {"level": "INFO", "file": "~/.sim-retire/sim-retire.log"}
@@ -40,7 +40,7 @@ def test_config_from_dict() -> None:
 
     config = Configuration.from_dict(data)
 
-    assert config.database["path"] == "~/.sim-retire/config.yaml"
+    assert config.api["url"] == "http://127.0.0.1:8765"
     assert config.output["default_format"] == "csv"
     assert config.execution["default_timeout"] == 4
     assert config.logging["level"] == "INFO"
@@ -49,7 +49,7 @@ def test_config_from_dict() -> None:
 def test_config_to_dict() -> None:
     """Test Configuration.to_dict() serializes properly."""
     config = Configuration(
-        database={"path": "test.db"},
+        api={"url": "http://127.0.0.1:8765"},
         output={"default_format": "csv"},
         execution={"default_timeout": 4},
         logging={"level": "INFO"}
@@ -57,7 +57,7 @@ def test_config_to_dict() -> None:
 
     data = config.to_dict()
 
-    assert data["database"]["path"] == "test.db"
+    assert data["api"]["url"] == "http://127.0.0.1:8765"
     assert data["output"]["default_format"] == "csv"
     assert data["execution"]["default_timeout"] == 4
     assert data["logging"]["level"] == "INFO"
@@ -66,7 +66,7 @@ def test_config_to_dict() -> None:
 def test_config_validate() -> None:
     """Test Configuration.validate() checks all required fields."""
     config = Configuration(
-        database={"path": "test.db"},
+        api={"url": "http://127.0.0.1:8765"},
         output={"default_format": "csv", "default_directory": "./results/"},
         execution={"default_timeout": 4},
         logging={"level": "INFO"}
@@ -76,15 +76,14 @@ def test_config_validate() -> None:
     assert errors == []
 
     config_missing = Configuration(
-        database={},
+        api={"url": "ftp://example.test"},
         output={},
         execution={},
         logging={}
     )
 
     errors = config_missing.validate()
-    assert "database section is required" in errors
-    assert "database.path must be a string" in errors
+    assert "api.url must be an http or https URL" in errors
     assert "output.default_format must be a string" in errors
     assert "output.default_directory must be a string" in errors
     assert "logging.level must be a string" in errors
@@ -120,7 +119,7 @@ def test_config_get_integration() -> None:
     """Test end-to-end config get operations."""
     with patch('pathlib.Path.exists', return_value=True), \
          patch('pathlib.Path.read_text', return_value='output:\n  directory: ./custom_dir\n'
-                                                     'database:\n  path: test.db'):
+                                                     'api:\n  url: test.db'):
 
         args = type('Args', (), {})()
         args.key = "output.directory"
@@ -134,7 +133,7 @@ def test_config_list_integration() -> None:
     """Test end-to-end config list operations."""
     with patch('pathlib.Path.exists', return_value=True), \
          patch('pathlib.Path.read_text', return_value='output:\n  directory: ./custom_dir\n'
-                                                     'database:\n  path: test.db'):
+                                                     'api:\n  url: test.db'):
 
         command = ConfigCommand()
         result = command._list_config_values()
@@ -144,8 +143,8 @@ def test_config_list_integration() -> None:
 def test_config_validate_integration() -> None:
     """Test end-to-end config validation with YAML."""
     config_yaml = """
-database:
-  path: ~/.sim-retire/config.yaml
+api:
+  url: http://127.0.0.1:8765
 output:
   default_format: csv
   default_directory: ./results/
@@ -178,9 +177,9 @@ def test_config_parse_key() -> None:
     assert category == "output"
     assert key == "directory"
 
-    category, key = _parse_key("database.path")
-    assert category == "database"
-    assert key == "path"
+    category, key = _parse_key("api.url")
+    assert category == "api"
+    assert key == "url"
 
 
 def test_config_resolve_nested_dict() -> None:
@@ -192,14 +191,14 @@ def test_config_resolve_nested_dict() -> None:
             "directory": "./results",
             "format": "csv"
         },
-        "database": {
-            "path": "test.db"
+        "api": {
+            "url": "test.db"
         }
     }
 
     assert _resolve_nested_dict(data, "output.directory") == "./results"
     assert _resolve_nested_dict(data, "output.format") == "csv"
-    assert _resolve_nested_dict(data, "database.path") == "test.db"
+    assert _resolve_nested_dict(data, "api.url") == "test.db"
     assert _resolve_nested_dict(data, "nonexistent.key") is None
 
 
@@ -221,8 +220,8 @@ def test_config_value_yaml_parsing() -> None:
     from fbf.cli.commands.config_command import _load_config_yaml
 
     yaml_content = """
-database:
-  path: test.db
+api:
+  url: http://127.0.0.1:8765
   auto_backup: true
 output:
   default_format: csv
@@ -242,7 +241,7 @@ logging:
 
     try:
         loaded = _load_config_yaml(temp_path)
-        assert loaded["database"]["auto_backup"] is True
+        assert loaded["api"]["auto_backup"] is True
         assert loaded["output"]["default_format"] == "csv"
     finally:
         temp_path.unlink()

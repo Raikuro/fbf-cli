@@ -8,7 +8,7 @@ from importlib.metadata import version
 
 from fbf.cli.commands import COMMANDS
 from fbf.cli.commands.base import ExecutionContext
-from fbf.cli.error_handling import ExitCode
+from fbf.cli.error_handling import ExitCode, handle_exception
 
 
 def _get_version() -> str:
@@ -39,15 +39,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Enable debug logging",
     )
     parser.add_argument(
-        "--data-dir",
-        type=str,
-        default=None,
-        help=(
-            "Path to a dataset directory with the CSV files described in fbf-core "
-            "DATASETS.md. There is no built-in dataset."
-        ),
-    )
-    parser.add_argument(
         "--config",
         type=str,
         default="~/.sim-retire/config.yaml",
@@ -64,7 +55,6 @@ def _create_context(args: argparse.Namespace) -> ExecutionContext:
     return ExecutionContext(
         verbose=args.verbose,
         debug=args.debug,
-        data_dir=args.data_dir,
         config_file=args.config,
     )
 
@@ -93,6 +83,4 @@ def main(argv: list[str] | None = None) -> int:
         print(file=sys.stderr)
         return ExitCode.INTERRUPTED
     except Exception as exc:
-        from fbf.cli.error_handling import handle_exception
-
         return handle_exception(exc)

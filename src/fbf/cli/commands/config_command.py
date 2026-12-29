@@ -7,13 +7,27 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
+from fbf.cli.api_client import ApiClient
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
-from fbf.cli.error_handling import ExitCode
+from fbf.cli.error_handling import CommandError, ExitCode
 
 _DEFAULT_CONFIG_PATH = Path("~/.sim-retire/config.yaml").expanduser()
+_DEFAULT_API_URL = "http://127.0.0.1:8765"
+_API_URL_ERROR = "api.url must be an http or https URL"
+
+
+def _is_api_url(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parts = urlsplit(value)
+        return parts.scheme in ("http", "https") and bool(parts.hostname) and parts.port != 0
+    except ValueError:  # such as a port that is not a number
+        return False
 
 
 def resolve_config_path(
@@ -49,11 +63,19 @@ def load_configuration(
     return Configuration.from_dict(data)
 
 
+def api_client(context: ExecutionContext) -> ApiClient:
+    """Return a client for the service of the configuration."""
+    url = load_configuration(context).api_url
+    if url is None:
+        raise CommandError(_API_URL_ERROR, ExitCode.CONFIGURATION_ERROR)
+    return ApiClient(url)
+
+
 @dataclass
 class Configuration:
     """Configuration model for the CLI."""
 
-    database: dict[str, Any]
+    api: dict[str, Any]
     output: dict[str, Any]
     execution: dict[str, Any]
     logging: dict[str, Any]
@@ -62,16 +84,24 @@ class Configuration:
     def from_dict(cls, data: dict[str, Any]) -> Configuration:
         """Create a Configuration from a dictionary."""
         return cls(
-            database=data.get("database", {}),
+            api=data.get("api") or {},
             output=data.get("output", {}),
             execution=data.get("execution", {}),
             logging=data.get("logging", {}),
         )
 
+    @property
+    def api_url(self) -> str | None:
+        """Address of the service, or ``None`` if the one of the file is not valid."""
+        if not isinstance(self.api, dict):
+            return None
+        url = self.api.get("url", _DEFAULT_API_URL)
+        return url if _is_api_url(url) else None
+
     def to_dict(self) -> dict[str, Any]:
         """Convert Configuration to dictionary."""
         return {
-            "database": self.database,
+            "api": self.api,
             "output": self.output,
             "execution": self.execution,
             "logging": self.logging,
@@ -81,11 +111,8 @@ class Configuration:
         """Validate configuration and return a list of errors."""
         errors: list[str] = []
 
-        if not self.database:
-            errors.append("database section is required")
-
-        if not isinstance(self.database.get("path"), str):
-            errors.append("database.path must be a string")
+        if self.api_url is None:
+            errors.append(_API_URL_ERROR)
 
         if not isinstance(self.output.get("default_format"), str):
             errors.append("output.default_format must be a string")
