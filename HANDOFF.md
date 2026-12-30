@@ -5,8 +5,8 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 
 - **Done last:** the settings are in `fbf-cli.toml`, and none is ignored (card 007, D010).
 - **In progress:** nothing.
-- **Waiting for the owner:** nothing. Card [010](improvements/010-compare-memory.md) needs a review of the studies
-  before the owner decides.
+- **Waiting for the owner:** approval of card [010](improvements/010-compare-memory.md). The review of the studies is
+  done, and recommends it for the default ranking.
 - **Next step:** nothing here. The order of work of the repositories is in `../fbf-core/docs/ROADMAP.md`.
 
 ## Known test failures
