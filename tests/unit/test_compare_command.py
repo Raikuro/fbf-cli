@@ -54,7 +54,12 @@ def run(service: FakeService) -> None:
 
 
 def _answer_results(service: FakeService, currency: str = "EUR", complete: bool = True) -> None:
-    configurations = [("0.60", True), ("0.75", False), ("0.90", True)]
+    # The parameters, and the figures of the simulations of the fixture ``run``.
+    configurations: list[tuple[str, bool, int, str, float | None, float | None]] = [
+        ("0.60", True, 1, "500000", 0.3, 0.3),
+        ("0.75", False, 2, "1300000", 0.4, 0.3),
+        ("0.90", True, 2, "2000000.25", None, None),
+    ]
     service.answers.pop(("GET", f"/runs/{UUID}/results"), None)
     service.answer(
         "GET",
@@ -65,9 +70,16 @@ def _answer_results(service: FakeService, currency: str = "EUR", complete: bool 
                 {
                     "configuration_index": index,
                     "parameters": {"equity_allocation": equity, "rebalance": rebalance},
+                    "simulations": 2,
+                    "successes": successes,
+                    "mean_final_wealth": wealth,
+                    "worst_drawdown": worst,
+                    "mean_max_drawdown": mean,
                     "currency": currency,
                 }
-                for index, (equity, rebalance) in enumerate(configurations)
+                for index, (equity, rebalance, successes, wealth, worst, mean) in enumerate(
+                    configurations
+                )
             ],
         },
     )
@@ -111,6 +123,62 @@ def test_groups_by_cohort(cli: RunCli, capsys: pytest.CaptureFixture[str]) -> No
         ("1", _B, "€1,200,000"),
         ("2", _C, "€1,000,000"),
         ("3", _A, "€0"),
+    ]
+
+
+@pytest.mark.usefixtures("run")
+@pytest.mark.parametrize("group_by", ["global", "parameter_config"])
+def test_reads_no_simulation_to_rank_configurations(
+    group_by: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli("compare", UUID, "--group-by", group_by) == ExitCode.SUCCESS
+
+    assert [request.path for request in service.requests] == [
+        f"/runs/{UUID}/results",
+        f"/runs/{UUID}",
+    ]
+    output = capsys.readouterr().out
+    assert "Simulations:    6" in output
+    assert "Diagnostics" not in output
+
+
+def _queries_of_simulations(service: FakeService) -> list[dict[str, str]]:
+    return [item.query for item in service.requests if item.path.endswith("/outcomes")]
+
+
+@pytest.mark.usefixtures("run")
+def test_by_cohort_without_a_filter_reads_the_whole_run(service: FakeService, cli: RunCli) -> None:
+    assert cli("compare", UUID, "--group-by", "cohort") == ExitCode.SUCCESS
+    assert _queries_of_simulations(service) == [
+        {"limit": "10000"},
+        {"limit": "10000", "after": "1,0"},
+    ]
+
+
+def test_by_cohort_reads_only_what_the_filter_chooses(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answer_results(service)
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+    for page in (
+        [_outcome(0, 0, True, "1000000", 0.3), _outcome(0, 1, False, "0", None)],
+        [_outcome(2, 0, True, "3000000", None), _outcome(2, 1, True, "1000000", None)],
+    ):
+        body = {"complete": True, "outcomes": page, "next": None}
+        service.answer("GET", f"/runs/{UUID}/outcomes", body)
+
+    arguments = ("--group-by", "cohort", "--strategy", "rebalance=true")
+    assert cli("compare", UUID, *arguments) == ExitCode.SUCCESS
+
+    assert _queries_of_simulations(service) == [
+        {"limit": "10000", "configuration_index": "0"},
+        {"limit": "10000", "configuration_index": "2"},
+    ]
+    assert [(row[1], row[3]) for row in _rows(capsys.readouterr().out)] == [
+        (_C, "€3,000,000"),
+        (_A, "€1,000,000"),
+        (_C, "€1,000,000"),
+        (_A, "€0"),
     ]
 
 

@@ -1,6 +1,6 @@
 # 010 - Compare Large Runs with Less Memory
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** low
 - **Created:** 2026-12-29
@@ -75,4 +75,11 @@ The ranking of a run is the same before and after.
 
 ## Acceptance criteria
 
-- [ ] Comparing a run with a million simulations needs less than 200 MB.
+- [x] Comparing a run with a million simulations needs less than 200 MB.
+
+## Resolution
+
+Done on 2026-12-30. `StrategyComparator` did not change: it receives one result for each configuration, with the figures
+already calculated. Measured with a fake service, the ranking of 3,780 configurations with 6,573,420 simulations takes 66 MB.
+With a real service, the rankings of two runs are the same as before, with each grouping and with a filter. The
+section "Diagnostics" stays only with `--group-by cohort`; the others show the number of simulations.

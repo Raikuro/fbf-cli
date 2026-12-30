@@ -16,7 +16,7 @@ from fbf.core.optimization import (
     StrategyComparisonReport,
 )
 
-from fbf.cli.api_client import OutcomeAnswer, api_client
+from fbf.cli.api_client import ApiClient, ConfigurationAnswer, OutcomeAnswer, api_client
 from fbf.cli.commands.base import (
     BaseCommand,
     ExecutionContext,
@@ -58,8 +58,39 @@ def _matches(value: int | bool | str | None, wanted: str) -> bool:
         return text == wanted
 
 
+def _decimal(value: str | float | None) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+def _configuration_evaluation(label: str, item: ConfigurationAnswer) -> EvaluationResult:
+    """Return the figures of all the simulations, which the service has already calculated."""
+    return EvaluationResult(
+        label=label,
+        metrics={
+            "success_rate": Decimal(item["successes"]) / Decimal(item["simulations"]),
+            "final_wealth": _decimal(item["mean_final_wealth"]),
+            "worst_drawdown": _decimal(item["worst_drawdown"]),
+            "mean_max_drawdown": _decimal(item["mean_max_drawdown"]),
+        },
+        provenance={"parameter_config": [label]},
+    )
+
+
+def _simulation_evaluations(
+    client: ApiClient, uuid: UUID, labels: dict[int, str], *, whole_run: bool
+) -> dict[str, list[EvaluationResult]]:
+    """Read the simulations of the chosen configurations."""
+    evaluations: dict[str, list[EvaluationResult]] = {label: [] for label in labels.values()}
+    for index in [None] if whole_run else labels:
+        for page in client.outcomes(uuid, index):
+            for outcome in page["outcomes"]:
+                label = labels[outcome["configuration_index"]]
+                evaluations[label].append(_evaluation(label, outcome))
+    return evaluations
+
+
 def _evaluation(label: str, outcome: OutcomeAnswer) -> EvaluationResult:
-    drawdown = None if outcome["max_drawdown"] is None else Decimal(str(outcome["max_drawdown"]))
+    drawdown = _decimal(outcome["max_drawdown"])
     return EvaluationResult(
         label=label,
         metrics={
@@ -80,7 +111,9 @@ def _format_metric(name: str, value: Decimal | None, currency: str) -> str:
     return f"{value if name == 'success_rate' else -abs(value):.2%}"
 
 
-def _print_report(report: StrategyComparisonReport, currency: str) -> None:
+def _print_report(
+    report: StrategyComparisonReport, currency: str, *, diagnostics: bool
+) -> None:
     for group, labels in report.ranking.items():
         print(f"\nGroup: {group}")
         print_table(
@@ -101,6 +134,8 @@ def _print_report(report: StrategyComparisonReport, currency: str) -> None:
                 for rank, label in enumerate(labels, start=1)
             ],
         )
+    if not diagnostics:
+        return
     print("\nDiagnostics:")
     for group in report.ranking:
         for name, value in report.diagnostics.get(group, {}).items():
@@ -134,23 +169,27 @@ class CompareCommand(BaseCommand):
         results = client.results(args.uuid)
         if not results["complete"]:
             raise CommandError(f"run {args.uuid} is not completed", ExitCode.ERROR)
-        labels = {
-            item["configuration_index"]: ";".join(parameter_texts(item["parameters"]))
+        chosen = {
+            ";".join(parameter_texts(item["parameters"])): item
             for item in results["configurations"]
             if all(_matches(item["parameters"].get(name), value) for name, value in args.filters)
         }
-        if len(labels) < 2:
+        if len(chosen) < 2:
             raise CommandError(
-                f"a comparison needs two configurations, and {len(labels)} match",
+                f"a comparison needs two configurations, and {len(chosen)} match",
                 ExitCode.VALIDATION_ERROR,
             )
         run = client.run(args.uuid)
-        evaluations: dict[str, list[EvaluationResult]] = {label: [] for label in labels.values()}
-        for page in client.outcomes(args.uuid):
-            for outcome in page["outcomes"]:
-                label = labels.get(outcome["configuration_index"])
-                if label is not None:
-                    evaluations[label].append(_evaluation(label, outcome))
+        by_cohort = args.group_by == "cohort"
+        if by_cohort:
+            labels = {item["configuration_index"]: label for label, item in chosen.items()}
+            evaluations = _simulation_evaluations(
+                client, args.uuid, labels, whole_run=not args.filters
+            )
+        else:
+            evaluations = {
+                label: [_configuration_evaluation(label, item)] for label, item in chosen.items()
+            }
 
         comparator = StrategyComparator(metrics=list(_METRICS.values()), ranking_rule=_RANKING)
         report = comparator.compare(evaluations, group_by=args.group_by)
@@ -158,9 +197,13 @@ class CompareCommand(BaseCommand):
             {
                 "Run": run["uuid"],
                 "Study": run["study_name"],
-                "Strategies": str(len(labels)),
+                "Strategies": str(len(chosen)),
+                "Simulations": (
+                    None if by_cohort else str(sum(item["simulations"] for item in chosen.values()))
+                ),
                 "Group by": args.group_by,
             }
         )
-        _print_report(report, results["configurations"][0]["currency"])
+        # Each calculated figure is one value, so its count says nothing.
+        _print_report(report, results["configurations"][0]["currency"], diagnostics=by_cohort)
         return ExitCode.SUCCESS

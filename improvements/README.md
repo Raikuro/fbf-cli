@@ -12,4 +12,4 @@ reused. The next number is 011.
 
 | No. | Improvement | Status | Priority | Version |
 |---|---|---|---|---|
-| 010 | [Compare large runs with less memory](010-compare-memory.md) | approved | low | unassigned |
+| 010 | [Compare large runs with less memory](010-compare-memory.md) | done | low | unassigned |
