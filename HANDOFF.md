@@ -6,7 +6,7 @@ always before stopping. It holds one current state, not a log: Git keeps earlier
 - **Done last:** the settings are in `fbf-cli.toml`, and none is ignored (card 007, D010).
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing.
-- **Next step:** card [010](improvements/010-compare-memory.md), after card 006 of `fbf-api`. The order of work of the
+- **Next step:** card [010](improvements/010-compare-memory.md). `fbf-api` already gives the figures that it needs. The order of work of the
   repositories is in `../fbf-core/docs/ROADMAP.md`.
 
 ## Known test failures
