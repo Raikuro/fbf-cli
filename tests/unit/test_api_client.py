@@ -10,7 +10,7 @@ from uuid import UUID as Uuid
 
 import pytest
 
-from fbf.cli.api_client import ApiClient
+from fbf.cli.api_client import ApiClient, HighestRatesAnswer
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 from tests.conftest import RunCli
@@ -22,7 +22,8 @@ _RUN = Uuid(UUID)
 def _free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        port: int = sock.getsockname()[1]
+        return port
 
 
 def _raw_server(answer: bytes | None) -> tuple[str, threading.Thread, socket.socket]:
@@ -276,7 +277,8 @@ def test_highest_rates_path_and_query(service: FakeService) -> None:
     )
     client = ApiClient(service.url)
 
-    assert client.highest_rates(_RUN, Decimal("0.95")) == {"target": "0.95", "rates": []}
+    expected: HighestRatesAnswer = {"target": "0.95", "rates": []}
+    assert client.highest_rates(_RUN, Decimal("0.95")) == expected
     (request,) = service.requests
     assert request.path == f"/runs/{UUID}/highest-rates"
     assert request.query == {"target": "0.95"}

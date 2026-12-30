@@ -186,10 +186,10 @@ def test_a_study_from_its_file_to_its_exported_results(
 
     exported = tmp_path / "outcomes.csv"
     output("export", run, "--output", exported)
-    with exported.open(newline="") as file:
+    with exported.open(newline="") as table:
         rows = {
             (int(row["configuration_index"]), int(row["cohort_index"])): row["final_wealth"]
-            for row in csv.DictReader(file)
+            for row in csv.DictReader(table)
         }
     assert rows == {
         (item.configuration_index, item.cohort_index): str(item.final_wealth.amount)

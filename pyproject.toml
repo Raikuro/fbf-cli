@@ -35,7 +35,6 @@ dev = [
     "pytest>=8",
     "pytest-cov",
     "ruff",
-    "black",
     "mypy",
     "types-PyYAML",
 ]
@@ -43,10 +42,6 @@ dev = [
 [project.scripts]
 fbf = "fbf.cli.main:main"
 sim-retire = "fbf.cli.main:main"
-
-[tool.black]
-line-length = 100
-target-version = ["py313"]
 
 [tool.ruff]
 line-length = 100
@@ -77,6 +72,7 @@ check_untyped_defs = true
 no_implicit_optional = true
 pretty = true
 mypy_path = "src"
+exclude = ["^build/", "^dist/"]
 explicit_package_bases = true
 
 [tool.setuptools]
