@@ -8,6 +8,8 @@ propose a card; the owner approves it. A discarded card links to the decision
 that explains why.
 
 Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
-reused. The next number is 011.
+reused. The next number is 012.
 
-There are no open cards.
+| Card | Status | Priority |
+|---|---|---|
+| [011 - Review the architecture and its weak points](011-review-architecture.md) | proposed | low |
