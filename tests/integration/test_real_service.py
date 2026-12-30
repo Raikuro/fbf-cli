@@ -45,7 +45,10 @@ def _service_checkout() -> Path:
 
 _SERVICE = _service_checkout()
 if not (_SERVICE / ".venv" / "bin" / "fbf-api").exists() or not _DATA_DIR.is_dir():
-    pytest.skip("needs checkouts of fbf-api and fbf-core", allow_module_level=True)
+    pytest.skip(
+        "needs checkouts of fbf-api and fbf-core, and the data of tools/fetch_data.py in fbf-core",
+        allow_module_level=True,
+    )
 
 # Every line of its input is a command of fbf-api to start. All end when the input is closed, which
 # also happens if the tests are killed.
