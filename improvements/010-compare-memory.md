@@ -1,6 +1,6 @@
 # 010 - Compare Large Runs with Less Memory
 
-- **Status:** proposed
+- **Status:** approved
 - **Version:** unassigned
 - **Priority:** low
 - **Created:** 2026-12-29
@@ -22,10 +22,9 @@ the study itself had the same cost.
 
 `--strategy` also reads the simulations of the configurations that it leaves out.
 
-## Decided by the owner (2026-12-29)
+## Decided by the owner
 
-Review the studies before deciding whether to do this card. `--group-by cohort` looks worth keeping, but not
-as the default. It is not the default today: that is `global`.
+`--group-by cohort` stays, but not as the default. The default is `global`, as today.
 
 ## Review of the studies
 
@@ -55,7 +54,7 @@ calculation, and not a ranking of the simulations of a run.
 
 The memory is calculated from the 1.28 GB measured with 1,130,000 simulations.
 
-**Conclusion:** do the card for the default ranking, which is the comparison of the articles and the one that fails with their
+**Conclusion:** the owner approved the card on 2026-12-30, for the default ranking, which is the comparison of the articles and the one that fails with their
 largest study. `--group-by cohort` stays as it is: no study needs it to be cheaper.
 
 ## Proposal
