@@ -10,6 +10,4 @@ that explains why.
 Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
 reused. The next number is 011.
 
-| No. | Improvement | Status | Priority | Version |
-|---|---|---|---|---|
-| 010 | [Compare large runs with less memory](010-compare-memory.md) | done | low | unassigned |
+There are no open cards.

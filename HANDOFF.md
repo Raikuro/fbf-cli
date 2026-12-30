@@ -3,11 +3,11 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** the settings are in `fbf-cli.toml`, and none is ignored (card 007, D010).
+- **Done last:** `compare` ranks the figures of the service and reads simulations only with `--group-by cohort` (D009).
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing.
-- **Next step:** card [010](improvements/010-compare-memory.md). `fbf-api` already gives the figures that it needs. The order of work of the
-  repositories is in `../fbf-core/docs/ROADMAP.md`.
+- **Next step:** nothing approved is left here. The order of work of the repositories is in
+  `../fbf-core/docs/ROADMAP.md`.
 
 ## Known test failures
 
