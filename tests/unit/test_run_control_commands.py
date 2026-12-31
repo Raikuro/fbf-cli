@@ -163,13 +163,44 @@ def test_a_run_that_should_advance_warns_without_a_supervisor(
     assert (capsys.readouterr().out.splitlines()[-1] == _WARNING) == warned
 
 
+@pytest.mark.parametrize("command", ["run", "optimize"])
+def test_a_sent_study_warns_without_a_supervisor(
+    command: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.supervisor_running = False
+    service.answer("POST", "/runs", run_answer(), 202)
+    study = Path(__file__).parents[2] / "examples" / "studies" / "basic_minimal.yaml"
+
+    assert cli(command, study) == ExitCode.SUCCESS
+    assert capsys.readouterr().out.splitlines()[-1] == _WARNING
+
+
+@pytest.mark.parametrize("output", ["json", "csv"])
+def test_a_list_for_programs_has_no_warning(
+    output: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.supervisor_running = False
+    service.answer("GET", "/runs", {"runs": [run_answer(state="running")], "next": None})
+
+    assert cli("list", "--format", output) == ExitCode.SUCCESS
+    captured = capsys.readouterr()
+    assert "supervisor" not in captured.out + captured.err
+
+
+@pytest.mark.parametrize(
+    ("status", "answer"), [(500, {"error": {"code": "x", "message": "broken"}}), (200, [])]
+)
 def test_a_failure_to_ask_for_the_supervisor_is_not_one_of_the_command(
-    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+    status: int,
+    answer: object,
+    service: FakeService,
+    cli: RunCli,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     service.answer("GET", f"/runs/{UUID}", run_answer(state="running"))
-    service.refuse("GET", "/health", 500, "broken")
+    service.answer("GET", "/health", answer, status)
 
     assert cli("status", UUID) == ExitCode.SUCCESS
     captured = capsys.readouterr()
     assert "State:          running" in captured.out
-    assert "broken" not in captured.out + captured.err
+    assert captured.err == ""

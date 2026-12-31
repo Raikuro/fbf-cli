@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
 # The service opens the whole study before it answers.
 _TIMEOUT_SECONDS = 120
+# For a question that a command can do without.
+_HINT_TIMEOUT_SECONDS = 5
 # How many times to ask again when the service is busy and says how long to wait.
 _BUSY_ATTEMPTS = 60
 _HOW_TO_START = """\
@@ -193,14 +195,16 @@ class ApiClient:
                 time.sleep(busy.seconds)
         return self._request_once(method, path, definition_text)
 
-    def _request_once(self, method: str, path: str, definition_text: str | None) -> Any:
+    def _request_once(
+        self, method: str, path: str, definition_text: str | None, timeout: float | None = None
+    ) -> Any:
         url = self._base_url
         body = None if definition_text is None else definition_text.encode()
         request = Request(url + path, data=body, method=method)
         if body is not None:
             request.add_header("Content-Type", "application/json")
         try:
-            with self._opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
+            with self._opener.open(request, timeout=timeout or _TIMEOUT_SECONDS) as response:
                 status = response.status
                 raw = response.read()
         except HTTPError as error:
@@ -237,7 +241,8 @@ class ApiClient:
 
     def has_no_supervisor(self) -> bool:
         """Say whether the service knows that nothing is running its studies."""
-        return self._request("GET", "/health").get("supervisor_running") is False
+        answer = self._request_once("GET", "/health", None, _HINT_TIMEOUT_SECONDS)
+        return isinstance(answer, dict) and answer.get("supervisor_running") is False
 
     def create_run(self, definition_text: str) -> RunAnswer:
         return cast(RunAnswer, self._request("POST", "/runs", definition_text))
