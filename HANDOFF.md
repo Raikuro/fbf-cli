@@ -3,9 +3,9 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** `compare` ranks the figures of the service and reads simulations only with `--group-by cohort` (D009).
+- **Done last:** review of the architecture and of the documents.
 - **In progress:** nothing.
-- **Waiting for the owner:** nothing.
+- **Waiting for the owner:** approval of card 012.
 - **Next step:** nothing approved is left here. The order of work of the repositories is in
   `../fbf-core/docs/ROADMAP.md`.
 
