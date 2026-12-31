@@ -12,5 +12,4 @@ reused. The next number is 013.
 
 | Card | Status | Priority |
 |---|---|---|
-| [011 - Review the architecture and its weak points](011-review-architecture.md) | done | low |
 | [012 - Delete Runs, and Check That an Export Is Whole](012-delete-runs.md) | proposed | medium |
