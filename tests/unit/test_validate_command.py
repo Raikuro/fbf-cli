@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from fbf.core import StudyConfiguration, StudyDefinition, count_configurations
 from fbf.core.domain import Currency, Money
-from fbf.core.study import load_yaml
 
 from fbf.cli.error_handling import ExitCode
+from fbf.cli.study_file import load_yaml
 from tests.conftest import RunCli
 from tests.support import FakeService
 
@@ -49,7 +49,7 @@ def test_validate_whole_output_and_body(
     request = service.requests[0]
     assert request.path == "/estimates"
     assert request.method == "POST"
-    config = StudyConfiguration.from_yaml(load_yaml(Path(study)))
+    config = StudyConfiguration.from_mapping(load_yaml(Path(study)))
     assert count_configurations(config) == 3
     assert StudyDefinition.from_text(request.body.decode()) == StudyDefinition(
         config,

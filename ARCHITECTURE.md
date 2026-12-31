@@ -34,8 +34,8 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **Entry points:** the `fbf` and `sim-retire` console scripts.
 * **Command dispatch:** each command is a `BaseCommand` registered in `COMMANDS`.
 * **The HTTP client** of `fbf-api`, in `api_client.py`, with the types of its answers.
-* **The YAML dependency:** the CLI declares `pyyaml` so that Core's optional
-  `load_yaml` can run. Core owns the parsing.
+* **The YAML format:** `study_file.py` reads the file. Core checks its content, as a mapping,
+  and does not know the format.
 * **Presentation:** tables, error messages, exported files, and exit codes.
 * **The CLI settings file**, `fbf-cli.toml` (section 5).
 

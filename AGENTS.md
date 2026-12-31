@@ -12,7 +12,7 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 |----------|-------|
 | Package name | `fbf-cli` |
 | Root namespace | `fbf.cli` |
-| Runtime dependencies | `fbf-core[numba]`, `pyyaml>=6.0` |
+| Runtime dependencies | `fbf-core`, `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
 | Console entry points | `fbf`, `sim-retire` |
 
@@ -28,9 +28,8 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
      studies (D009), and all Tier 3 paths.
 2. **Never copy or re-implement Core business logic** in CLI.
    If the CLI needs a calculation, it belongs in `fbf-core`.
-3. **Core owns YAML parsing.** `fbf.core.study.builder.load_yaml` performs the
-   actual parsing. CLI declares the required `pyyaml` runtime dependency so
-   that Core's lazy import can succeed.
+3. **The CLI reads the YAML, and Core checks the study.** Core receives a mapping
+   (`StudyConfiguration.from_mapping`) and never the text of a file.
 4. **No legacy imports** (`engine.*`, `research.*`, `infrastructure.*`, old `cli.*`) may appear
    in any production source file.
 5. **Core must not import CLI.** Never reference `fbf.cli` from within `fbf-core`.
@@ -45,7 +44,6 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 | What you need | How to import |
 |---------------|--------------|
 | Study configuration | `from fbf.core import StudyConfiguration, StudyDefinition` |
-| YAML | `from fbf.core.study import load_yaml` |
 | Compare strategies | `from fbf.core.optimization import StrategyComparator` |
 | Domain types | `from fbf.core.domain import Money, Currency` |
 | Study internals | **Forbidden**: use the `fbf.core.study` facade |
@@ -155,7 +153,7 @@ See "Heavyweight ERN Workloads" in `fbf-core/AGENTS.md`.
 ## Internal Core Dependency
 
 Core, CLI, and UI are developed together and have not been published, so the CLI declares
-`fbf-core[numba]` without a version pin and development uses an editable Core checkout
+`fbf-core` without a version pin and development uses an editable Core checkout
 ([installation](README.md#installation)). Breaking changes are coordinated across the
 repositories: run the full CLI test suite against the local Core before a release.
 

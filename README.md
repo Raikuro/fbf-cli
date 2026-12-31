@@ -31,8 +31,14 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 
 ## Installation
 
-It needs Python 3.13 or later. The packages are not published yet, so install both from sibling
-checkouts:
+| Needs | For |
+|---|---|
+| Python 3.13 or later | |
+| `fbf-core`, which installs NumPy and Numba | Checking studies, writing their definition, and ranking strategies |
+| PyYAML | Reading the studies |
+| A running [`fbf-api`](../fbf-api/README.md) | Every command that uses the service |
+
+The packages are not published yet, so install both from sibling checkouts:
 
 ```bash
 python3 -m venv .venv

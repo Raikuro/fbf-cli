@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 import yaml
 from fbf.core import StudyConfiguration, StudyDefinition
 from fbf.core.domain import Currency, Money
-from fbf.core.study import load_yaml
 
 from fbf.cli.error_handling import CommandError, ExitCode
 
@@ -17,10 +17,18 @@ def _invalid(message: str) -> CommandError:
     return CommandError(message, ExitCode.VALIDATION_ERROR)
 
 
+def load_yaml(path: Path) -> dict[str, Any]:
+    """Read a YAML file whose root is a mapping."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise yaml.YAMLError(f"expected a mapping at the root, got {type(data).__name__}")
+    return data
+
+
 def read_study(path: str) -> StudyConfiguration:
     """Read the configuration of a YAML study."""
     try:
-        return StudyConfiguration.from_yaml(load_yaml(Path(path)))
+        return StudyConfiguration.from_mapping(load_yaml(Path(path)))
     except FileNotFoundError as error:
         raise _invalid(f"Study file not found: {path}") from error
     except OSError as error:

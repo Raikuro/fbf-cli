@@ -19,7 +19,7 @@ jobs:
 
       # fbf-core is not on PyPI yet, so CI uses its main branch.
       - name: Install fbf-core dependency
-        run: pip install "fbf-core[numba] @ git+https://github.com/Raikuro/fbf-core@main"
+        run: pip install "fbf-core @ git+https://github.com/Raikuro/fbf-core@main"
 
       - name: Install development dependencies
         run: pip install -e ".[dev]"
@@ -56,7 +56,7 @@ jobs:
         run: python -m venv /tmp/smoke-test
 
       - name: Install fbf-core dependency
-        run: /tmp/smoke-test/bin/pip install "fbf-core[numba] @ git+https://github.com/Raikuro/fbf-core@main"
+        run: /tmp/smoke-test/bin/pip install "fbf-core @ git+https://github.com/Raikuro/fbf-core@main"
 
       - name: Install fbf-cli from built wheel
         run: /tmp/smoke-test/bin/pip install dist/*.whl

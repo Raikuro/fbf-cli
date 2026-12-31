@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from fbf.core import StudyConfiguration, StudyDefinition
 from fbf.core.domain import Currency, Money
-from fbf.core.study import load_yaml
 
 from fbf.cli.error_handling import ExitCode
+from fbf.cli.study_file import load_yaml
 from tests.conftest import RunCli
 from tests.support import UUID, FakeService, run_answer
 
@@ -28,7 +28,7 @@ def test_sends_the_definition_and_prints_the_run(
     (request,) = service.requests
     assert request.headers["Content-Type"] == "application/json"
     assert StudyDefinition.from_text(request.body.decode()) == StudyDefinition(
-        StudyConfiguration.from_yaml(load_yaml(study)),
+        StudyConfiguration.from_mapping(load_yaml(study)),
         Money(Decimal("2500000.5"), Currency.EUR),
     )
     assert capsys.readouterr().out.splitlines() == [

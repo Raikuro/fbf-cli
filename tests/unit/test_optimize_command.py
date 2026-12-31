@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from fbf.core import StudyConfiguration, StudyDefinition
 from fbf.core.domain import Currency, Money
-from fbf.core.study import load_yaml
 
 from fbf.cli.error_handling import ExitCode
+from fbf.cli.study_file import load_yaml
 from tests.conftest import RunCli
 from tests.support import UUID, FakeService, run_answer
 
@@ -29,7 +29,7 @@ def test_sends_all_rates_and_keeps_the_study(
 
     (request,) = service.requests
     definition = StudyDefinition.from_text(request.body.decode())
-    original = StudyConfiguration.from_yaml(load_yaml(STUDY))
+    original = StudyConfiguration.from_mapping(load_yaml(STUDY))
     assert definition == StudyDefinition(
         replace(
             original,

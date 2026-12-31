@@ -19,10 +19,10 @@ import fbf.core
 import pytest
 from fbf.core import StudyConfiguration, StudyDefinition, open_study, run_cohort_batch
 from fbf.core.domain import Currency, Money
-from fbf.core.study import load_yaml
 
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
+from fbf.cli.study_file import load_yaml
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _DATA_DIR = Path(fbf.core.__file__).resolve().parents[3] / "data" / "inputs" / "ern"
@@ -171,7 +171,7 @@ def test_a_study_from_its_file_to_its_exported_results(
     }
 
     # What Core says of the same study, without the service.
-    config = StudyConfiguration.from_yaml(load_yaml(file))
+    config = StudyConfiguration.from_mapping(load_yaml(file))
     capital = Money(Decimal(1000000), Currency.EUR)
     study = open_study(StudyDefinition(config, capital), str(_DATA_DIR))
     outcomes = run_cohort_batch(study, range(len(study.cohorts))).outcomes
