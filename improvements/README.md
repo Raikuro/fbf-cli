@@ -8,7 +8,8 @@ propose a card; the owner approves it. A discarded card links to the decision
 that explains why.
 
 Delete a card once it is `done` or `discarded`; Git keeps its text. Numbers are not
-reused. The next number is 013.
+reused. The next number is 014.
 
 | Card | Status | Priority |
 |---|---|---|
+| [013 - A comparison that ranks each strategy alone](013-compare-by-configuration.md) | proposed | medium |
