@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fbf.cli.api_client import ApiClient, RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.commands.run_command import print_run
+from fbf.cli.commands.run_command import print_run, warn_without_supervisor
 from fbf.cli.error_handling import ExitCode
 
 
@@ -24,9 +24,7 @@ def _print_status(run: RunAnswer) -> None:
             "Error": run["error"],
         }
     )
-    if run["state"] == "queued":
-        print('It waits for a worker. If it does not start, check that "fbf-api work" is running.')
-    elif run["state"] in ("paused", "failed"):
+    if run["state"] in ("paused", "failed"):
         print(f"Continue it with: fbf resume {run['uuid']}")
 
 
@@ -40,7 +38,10 @@ class _RunCommand(BaseCommand):
         raise NotImplementedError
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
-        _print_status(self.ask(api_client(context), args.uuid))
+        client = api_client(context)
+        run = self.ask(client, args.uuid)
+        _print_status(run)
+        warn_without_supervisor(client, [run])
         return ExitCode.SUCCESS
 
 

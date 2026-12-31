@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from fbf.cli.api_client import api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext
-from fbf.cli.commands.run_command import add_study_arguments, print_run
+from fbf.cli.commands.run_command import add_study_arguments, print_run, warn_without_supervisor
 from fbf.cli.error_handling import CommandError, ExitCode
 from fbf.cli.study_file import definition_text, read_study
 
@@ -32,7 +32,9 @@ class OptimizeCommand(BaseCommand):
                 ExitCode.VALIDATION_ERROR,
             )
         config = replace(config, withdrawal_policy_values=_RATES)
-        run = api_client(context).create_run(definition_text(config, args.initial_capital))
+        client = api_client(context)
+        run = client.create_run(definition_text(config, args.initial_capital))
         print_run(run)
         print(f"When it is completed: fbf highest-rates {run['uuid']} --target 0.95")
+        warn_without_supervisor(client, [run])
         return ExitCode.SUCCESS

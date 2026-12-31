@@ -45,8 +45,7 @@ def test_status_in_progress_whole_output(
 @pytest.mark.parametrize(
     ("state", "last_lines"),
     [
-        ("queued", ["It waits for a worker. If it does not start, check that "
-                    "\"fbf-api work\" is running."]),
+        ("queued", []),
         ("running", []),
         ("paused", [f"Continue it with: fbf resume {UUID}"]),
         ("completed", []),
@@ -94,8 +93,7 @@ def test_control_command(
     service.answer("POST", f"/runs/{UUID}/{path}", run_answer(state=state))
 
     assert cli(command, UUID) == ExitCode.SUCCESS
-    assert len(service.requests) == 1
-    request = service.requests[0]
+    (request,) = service.requests
     assert request.method == "POST"
     assert request.path == f"/runs/{UUID}/{path}"
     assert f"State:          {state}" in capsys.readouterr().out
@@ -131,3 +129,47 @@ def test_invalid_uuid(
     assert raised.value.code == 2
     assert service.requests == []
     assert capsys.readouterr().err
+
+
+_WARNING = "No supervisor is running, so no study advances. Start it with: fbf-api work"
+
+
+@pytest.mark.parametrize("command", ["status", "list"])
+@pytest.mark.parametrize(
+    ("state", "supervisor_running", "warned"),
+    [
+        ("queued", False, True),
+        ("running", False, True),
+        ("running", True, False),
+        ("paused", False, False),
+        ("completed", False, False),
+    ],
+)
+def test_a_run_that_should_advance_warns_without_a_supervisor(
+    command: str,
+    state: str,
+    supervisor_running: bool,
+    warned: bool,
+    service: FakeService,
+    cli: RunCli,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    service.supervisor_running = supervisor_running
+    run = run_answer(state=state)
+    service.answer("GET", f"/runs/{UUID}", run)
+    service.answer("GET", "/runs", {"runs": [run], "next": None})
+
+    assert cli(command, *([UUID] if command == "status" else [])) == ExitCode.SUCCESS
+    assert (capsys.readouterr().out.splitlines()[-1] == _WARNING) == warned
+
+
+def test_a_failure_to_ask_for_the_supervisor_is_not_one_of_the_command(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state="running"))
+    service.refuse("GET", "/health", 500, "broken")
+
+    assert cli("status", UUID) == ExitCode.SUCCESS
+    captured = capsys.readouterr()
+    assert "State:          running" in captured.out
+    assert "broken" not in captured.out + captured.err

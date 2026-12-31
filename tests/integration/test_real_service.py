@@ -148,7 +148,9 @@ def test_a_study_from_its_file_to_its_exported_results(
     assert "Validation: PASSED" in output("validate", file)
 
     # No supervisor is running, so the run waits, and nothing here depends on this process.
-    run = _field(output("run", file), "Run")
+    sent = output("run", file)
+    assert "No supervisor is running" in sent
+    run = _field(sent, "Run")
     assert _field(output("pause", run), "State") == "paused"
     assert _field(output("resume", run), "State") == "queued"
     cancelled = _field(output("run", file), "Run")

@@ -31,6 +31,7 @@ class FakeService(ThreadingHTTPServer):
         self.url = f"http://127.0.0.1:{self.server_port}"
         self.requests: list[ReceivedRequest] = []
         self.headers: dict[str, str] = {}  # sent with every answer
+        self.supervisor_running = True
         self.answers: dict[tuple[str, str], list[tuple[int, Any]]] = {}
 
     def answer(self, method: str, path: str, body: Any, status: int = 200) -> None:
@@ -52,13 +53,17 @@ class _Handler(BaseHTTPRequestHandler):
     def _serve(self) -> None:
         parts = urlsplit(self.path)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        self.server.requests.append(
-            ReceivedRequest(
-                self.command, parts.path, dict(parse_qsl(parts.query)), self.headers, body
+        route = (self.command, parts.path)
+        answer: Any
+        if route == ("GET", "/health") and route not in self.server.answers:
+            # Many commands also ask this, so it is not one of the requests of a test.
+            status, answer = 200, {"supervisor_running": self.server.supervisor_running}
+        else:
+            self.server.requests.append(
+                ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body)
             )
-        )
-        answers = self.server.answers[(self.command, parts.path)]
-        status, answer = answers.pop(0) if len(answers) > 1 else answers[0]
+            answers = self.server.answers[route]
+            status, answer = answers.pop(0) if len(answers) > 1 else answers[0]
         if answer is None:
             return
         raw = answer if isinstance(answer, bytes) else json.dumps(answer).encode()

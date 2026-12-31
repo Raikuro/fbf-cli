@@ -11,6 +11,7 @@ from typing import Any
 
 from fbf.cli.api_client import RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_table
+from fbf.cli.commands.run_command import warn_without_supervisor
 from fbf.cli.error_handling import ExitCode
 
 _STATES = ("queued", "running", "paused", "completed", "failed", "cancelled")
@@ -54,11 +55,13 @@ class ListCommand(BaseCommand):
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
         state = None if args.state == "all" else args.state
-        runs = [run for page in api_client(context).runs(state) for run in page["runs"]]
+        client = api_client(context)
+        runs = [run for page in client.runs(state) for run in page["runs"]]
         if args.format == "table":
             if runs:
                 headers = ("Run", "Study", "State", "Simulations", "Progress", "Created (UTC)")
                 print_table(headers, map(_table_row, runs))
+                warn_without_supervisor(client, runs)
             else:
                 print("No runs found")
             return ExitCode.SUCCESS

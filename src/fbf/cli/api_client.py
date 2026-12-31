@@ -235,6 +235,10 @@ class ApiClient:
                 return
             query[cursor] = page["next"]
 
+    def has_no_supervisor(self) -> bool:
+        """Say whether the service knows that nothing is running its studies."""
+        return self._request("GET", "/health").get("supervisor_running") is False
+
     def create_run(self, definition_text: str) -> RunAnswer:
         return cast(RunAnswer, self._request("POST", "/runs", definition_text))
 
