@@ -11,6 +11,7 @@ from fbf.cli.commands.results_command import ResultsCommand
 from fbf.cli.commands.run_command import RunCommand
 from fbf.cli.commands.run_control_commands import (
     CancelCommand,
+    DeleteCommand,
     PauseCommand,
     ResumeCommand,
     StatusCommand,
@@ -25,6 +26,7 @@ COMMANDS: dict[str, type[BaseCommand]] = {
     "pause": PauseCommand,
     "resume": ResumeCommand,
     "cancel": CancelCommand,
+    "delete": DeleteCommand,
     "optimize": OptimizeCommand,
     "highest-rates": HighestRatesCommand,
     "compare": CompareCommand,

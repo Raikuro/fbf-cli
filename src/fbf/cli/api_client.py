@@ -25,6 +25,8 @@ _TIMEOUT_SECONDS = 120
 _HINT_TIMEOUT_SECONDS = 5
 # How many times to ask again when the service is busy and says how long to wait.
 _BUSY_ATTEMPTS = 60
+# How many times to read the list of runs, which starts again if a run is deleted meanwhile.
+_LIST_ATTEMPTS = 3
 _HOW_TO_START = """\
 To start it, in the checkout of fbf-api:
   docker compose up -d --wait
@@ -154,6 +156,10 @@ class ServiceError(CommandError):
     """The service did not answer, or refused the request."""
 
 
+class _NotFound(ServiceError):
+    """The service does not have what the request names."""
+
+
 def _does_not_look_like_the_service(url: str, status: int) -> ServiceError:
     return ServiceError(
         f"{url} does not look like fbf-api (HTTP {status}).", ExitCode.SERVICE_ERROR
@@ -166,6 +172,8 @@ def _refusal(url: str, status: int, raw: bytes) -> ServiceError:
         message = str(json.loads(raw)["error"]["message"])
     except (ValueError, LookupError, TypeError):
         return _does_not_look_like_the_service(url, status)
+    if status == 404:
+        return _NotFound(message, ExitCode.ERROR)
     if status in (400, 413, 422):
         return ServiceError(message, ExitCode.VALIDATION_ERROR)
     return ServiceError(message, ExitCode.SERVICE_ERROR if status >= 500 else ExitCode.ERROR)
@@ -225,6 +233,8 @@ class ApiClient:
             if (method, path) == ("POST", "/runs"):
                 message += "\nThe run may exist. See the runs with: fbf list"
             raise ServiceError(message, ExitCode.SERVICE_ERROR) from error
+        if status == 204:
+            return None
         try:
             return json.loads(raw)
         except ValueError as error:
@@ -262,12 +272,23 @@ class ApiClient:
     def cancel(self, uuid: UUID) -> RunAnswer:
         return cast(RunAnswer, self._request("POST", f"/runs/{uuid}/cancel"))
 
-    def runs(self, state: str | None = None) -> Iterator[RunPageAnswer]:
-        """Yield every page of the runs, newest first."""
-        query: dict[str, str | int] = {"limit": 200}
-        if state is not None:
-            query["state"] = state
-        return self._pages("/runs", query, "before")
+    def delete(self, uuid: UUID) -> None:
+        self._request("DELETE", f"/runs/{uuid}")
+
+    def runs(self, state: str | None = None) -> list[RunAnswer]:
+        """Return every run, newest first."""
+        attempts = _LIST_ATTEMPTS
+        while True:
+            query: dict[str, str | int] = {"limit": 200}
+            if state is not None:
+                query["state"] = state
+            pages: Iterator[RunPageAnswer] = self._pages("/runs", query, "before")
+            try:
+                return [run for page in pages for run in page["runs"]]
+            except _NotFound:  # the last run of a page was deleted before asking for the next one
+                attempts -= 1
+                if not attempts:
+                    raise
 
     def results(self, uuid: UUID) -> ResultsAnswer:
         return cast(ResultsAnswer, self._request("GET", f"/runs/{uuid}/results"))

@@ -16,6 +16,7 @@ service, and prints or exports what the service answers. It does not run studies
 | `fbf run <study.yaml>` | Send a study, print the UUID of its run, and end |
 | `fbf status <uuid>` | Show the state and progress of a run |
 | `fbf pause`, `resume`, `cancel <uuid>` | Stop a run for a while, continue it, or end it for good |
+| `fbf delete <uuid>` | Delete a run that has ended, with its results. It asks first, unless `--yes` is given |
 | `fbf list` | List the runs |
 | `fbf results <uuid>` | Show the success rate of each configuration |
 | `fbf compare <uuid>` | Rank the configurations of a completed run |

@@ -8,7 +8,7 @@ from uuid import UUID
 from fbf.cli.api_client import ApiClient, RunAnswer, api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
 from fbf.cli.commands.run_command import print_run, warn_without_supervisor
-from fbf.cli.error_handling import ExitCode
+from fbf.cli.error_handling import CommandError, ExitCode
 
 
 def _print_status(run: RunAnswer) -> None:
@@ -75,3 +75,37 @@ class CancelCommand(_RunCommand):
 
     def ask(self, client: ApiClient, uuid: UUID) -> RunAnswer:
         return client.cancel(uuid)
+
+
+class DeleteCommand(BaseCommand):
+    name = "delete"
+    help_text = "Delete a run that has ended, with its results. It cannot be undone"
+
+    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("uuid", type=UUID, help="UUID of the run")
+        parser.add_argument("--yes", action="store_true", help="Do not ask for confirmation")
+
+    def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
+        client = api_client(context)
+        run = client.run(args.uuid)
+        if run["state"] in ("queued", "running", "paused"):
+            raise CommandError(
+                f"run {args.uuid} is {run['state']}, and only a run that has ended can be deleted. "
+                f"To end it: fbf cancel {args.uuid}",
+                ExitCode.ERROR,
+            )
+        if not args.yes:
+            print_run(run)
+            try:
+                answer = input("Delete this run and its results? This cannot be undone. [y/N] ")
+            except EOFError:
+                print()
+                raise CommandError(
+                    "nobody confirmed it. To delete without a question, use --yes", ExitCode.ERROR
+                ) from None
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Nothing was deleted")
+                return ExitCode.SUCCESS
+        client.delete(args.uuid)
+        print(f"Deleted run {args.uuid}")
+        return ExitCode.SUCCESS

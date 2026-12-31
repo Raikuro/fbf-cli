@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pytest
@@ -204,3 +205,74 @@ def test_a_failure_to_ask_for_the_supervisor_is_not_one_of_the_command(
     captured = capsys.readouterr()
     assert "State:          running" in captured.out
     assert captured.err == ""
+
+
+def _type(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+
+@pytest.mark.parametrize("state", ["completed", "failed", "cancelled"])
+@pytest.mark.parametrize("answer", ["y\n", " YES\n", None])
+def test_delete(
+    state: str,
+    answer: str | None,
+    service: FakeService,
+    cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state=state))
+    service.answer("DELETE", f"/runs/{UUID}", b"", 204)
+    _type(monkeypatch, answer or "")
+
+    assert cli("delete", UUID, *([] if answer else ["--yes"])) == ExitCode.SUCCESS
+    assert [request.method for request in service.requests] == ["GET", "DELETE"]
+    output = capsys.readouterr().out
+    assert output.endswith(f"Deleted run {UUID}\n")
+    assert ("Test study" in output and "[y/N]" in output) == bool(answer)
+
+
+@pytest.mark.parametrize(
+    ("answer", "code"),
+    [("\n", ExitCode.SUCCESS), ("no\n", ExitCode.SUCCESS), ("", ExitCode.ERROR)],
+)
+def test_delete_without_a_confirmation_deletes_nothing(
+    answer: str,
+    code: ExitCode,
+    service: FakeService,
+    cli: RunCli,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state="completed"))
+    _type(monkeypatch, answer)
+
+    assert cli("delete", UUID) == code
+    assert [request.method for request in service.requests] == ["GET"]
+    captured = capsys.readouterr()
+    assert ("--yes" in captured.err) if code else ("Nothing was deleted" in captured.out)
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "paused"])
+def test_delete_an_active_run_says_how_to_end_it(
+    state: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state=state))
+
+    assert cli("delete", UUID, "--yes") == ExitCode.ERROR
+    assert [request.method for request in service.requests] == ["GET"]
+    error = capsys.readouterr().err
+    assert f"is {state}" in error
+    assert f"fbf cancel {UUID}" in error
+
+
+def test_delete_shows_the_refusal_of_the_service(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state="failed"))
+    service.refuse("DELETE", f"/runs/{UUID}", 409, "it was resumed")
+
+    assert cli("delete", UUID, "--yes") == ExitCode.ERROR
+    captured = capsys.readouterr()
+    assert "it was resumed" in captured.err
+    assert "Deleted" not in captured.out

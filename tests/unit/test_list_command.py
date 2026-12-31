@@ -82,3 +82,33 @@ def test_list_without_runs(
     service.answer("GET", "/runs", {"runs": [], "next": None})
     assert cli("list") == ExitCode.SUCCESS
     assert capsys.readouterr().out == "No runs found\n"
+
+
+def _pages_with_a_deleted_run(service: FakeService, times: int) -> None:
+    for _ in range(times):
+        service.answer(
+            "GET", "/runs", {"runs": [_run("Gone", "2026-12-29T10:00:00+00:00")], "next": "gone"}
+        )
+        service.refuse("GET", "/runs", 404, "there is no run gone")
+
+
+def test_list_starts_again_if_a_run_is_deleted_between_two_pages(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _pages_with_a_deleted_run(service, times=1)
+    left = _run("Left", "2026-12-28T10:00:00+00:00")
+    service.answer("GET", "/runs", {"runs": [left], "next": None})
+
+    assert cli("list", "--format", "json") == ExitCode.SUCCESS
+    assert [run["study_name"] for run in json.loads(capsys.readouterr().out)["runs"]] == ["Left"]
+    assert "before" not in service.requests[-1].query
+
+
+def test_list_does_not_start_again_forever(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _pages_with_a_deleted_run(service, times=4)
+
+    assert cli("list") == ExitCode.ERROR
+    assert "there is no run gone" in capsys.readouterr().err
+    assert len(service.requests) == 6

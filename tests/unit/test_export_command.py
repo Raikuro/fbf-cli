@@ -106,7 +106,7 @@ def test_export_summary(
 def test_export_outcomes_json(
     service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    service.answer("GET", f"/runs/{UUID}/results", _results())
+    service.answer("GET", f"/runs/{UUID}/results", _results(simulations=1))
     service.answer("GET", f"/runs/{UUID}", run_answer(study_name='A, "Study"'))
     service.answer(
         "GET",
@@ -257,7 +257,7 @@ def test_unknown_run(
 def test_export_one_configuration_of_a_study_with_different_parameters(
     service: FakeService, cli: RunCli, tmp_path: Path
 ) -> None:
-    results = _results()
+    results = _results(simulations=1)
     other = results["configurations"][0] | {
         "configuration_index": 1,
         "parameters": {"glidepath_duration": 10},
@@ -311,3 +311,20 @@ def test_export_to_a_directory_with_a_suffix_and_through_a_link(
     assert cli("export", UUID, "--data", "summary", "--output", link) == ExitCode.SUCCESS
     assert link.is_symlink()
     assert written.read_text() == expected
+
+
+def test_export_with_simulations_missing_writes_nothing(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    service.answer("GET", f"/runs/{UUID}/results", _results())
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+    outcomes = {"complete": True, "outcomes": [_outcome()], "next": None}
+    service.answer("GET", f"/runs/{UUID}/outcomes", outcomes)
+    months = {"configuration_index": 0, "first_cohort": 0, "cohorts": []}
+    service.answer("GET", f"/runs/{UUID}/trajectories", months)
+
+    for data, received in (("outcomes", 1), ("months", 0)):
+        arguments = ("export", UUID, "--data", data, "--configuration", 0, "--output", tmp_path)
+        assert cli(*arguments) == ExitCode.ERROR
+        assert f"gave {received} of the 2 simulations" in capsys.readouterr().err
+    assert not list(tmp_path.glob("*.csv")) + list(tmp_path.glob(".*"))

@@ -214,3 +214,8 @@ def test_a_study_from_its_file_to_its_exported_results(
     rates = output("highest-rates", search, "--target", "0.95")
     assert rates.count("equity_allocation=") == 3
     assert "%" in rates
+
+    output("delete", run, "--yes")
+    assert service.cli("status", run) == ExitCode.ERROR
+    left = json.loads(output("list", "--format", "json"))["runs"]
+    assert {item["uuid"] for item in left} == {cancelled, search}

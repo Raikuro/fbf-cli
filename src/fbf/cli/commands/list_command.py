@@ -56,7 +56,7 @@ class ListCommand(BaseCommand):
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
         state = None if args.state == "all" else args.state
         client = api_client(context)
-        runs = [run for page in client.runs(state) for run in page["runs"]]
+        runs = client.runs(state)
         if args.format == "table":
             if runs:
                 headers = ("Run", "Study", "State", "Simulations", "Progress", "Created (UTC)")

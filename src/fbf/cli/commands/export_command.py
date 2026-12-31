@@ -23,10 +23,21 @@ _COHORTS_PER_REQUEST = 100  # the most that the service gives
 type _Row = Mapping[str, Any]
 
 
+def _check_all_received(uuid: UUID, received: int, expected: int) -> None:
+    """Refuse an incomplete export: the run can be deleted while it is read."""
+    if received != expected:
+        raise CommandError(
+            f"fbf-api gave {received:,} of the {expected:,} simulations of run {uuid}",
+            ExitCode.ERROR,
+        )
+
+
 def _outcomes(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -> Iterator[_Row]:
     parameters = _parameter_columns(chosen)
     only = chosen[0]["configuration_index"] if len(chosen) == 1 else None
+    received = 0
     for page in client.outcomes(uuid, only):
+        received += len(page["outcomes"])
         for outcome in page["outcomes"]:
             index = outcome["configuration_index"]
             yield {
@@ -41,6 +52,7 @@ def _outcomes(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) 
                 "max_drawdown": outcome["max_drawdown"],
                 "months_simulated": outcome["months_simulated"],
             }
+    _check_all_received(uuid, received, sum(item["simulations"] for item in chosen))
 
 
 def _summary(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -> Iterator[_Row]:
@@ -63,9 +75,11 @@ def _summary(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -
 def _months(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) -> Iterator[_Row]:
     (item,) = chosen
     total = item["simulations"]  # one for each cohort, because the run is completed
+    received = 0
     for first in range(0, total, _COHORTS_PER_REQUEST):
         count = min(_COHORTS_PER_REQUEST, total - first)
         answer = client.trajectories(uuid, item["configuration_index"], first, count)
+        received += len(answer["cohorts"])
         for cohort in answer["cohorts"]:
             for month in cohort["months"]:
                 yield {
@@ -73,6 +87,7 @@ def _months(client: ApiClient, uuid: UUID, chosen: list[ConfigurationAnswer]) ->
                     "cohort_date": cohort["cohort_date"],
                     **month,
                 }
+    _check_all_received(uuid, received, total)
 
 
 _ROWS = {"outcomes": _outcomes, "summary": _summary, "months": _months}

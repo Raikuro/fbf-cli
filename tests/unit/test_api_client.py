@@ -239,7 +239,7 @@ def test_runs_three_pages(
         service.answer("GET", "/runs", page)
     client = ApiClient(service.url)
 
-    assert [page["runs"][0]["uuid"] for page in client.runs(state)] == [
+    assert [run["uuid"] for run in client.runs(state)] == [
         "1" * 36,
         "2" * 36,
         "3" * 36,
