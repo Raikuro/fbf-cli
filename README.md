@@ -1,11 +1,6 @@
 # fbf-cli
 
-Command-line interface and presentation frontend for the FIRE Backtesting
-Framework (`fbf`).
-
----
-
-## Overview
+Command-line interface of the FIRE Backtesting Framework (FBF).
 
 `fbf-cli` is a client of `fbf-api`, the service that runs the studies in the background
 and stores their results. It reads YAML studies with `fbf-core`, sends them to the
@@ -35,19 +30,15 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 
 ## Installation
 
-The packages are not published yet. Install both from sibling checkouts:
+It needs Python 3.13 or later. The packages are not published yet, so install both from sibling
+checkouts:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate      # fish: source .venv/bin/activate.fish
 pip install -e ../fbf-core
 pip install -e .
 ```
-
-### Requirements
-
-* Python ≥ 3.13
-* `fbf-core[numba]`
-* `pyyaml >= 6.0`
-* `fbf-api` running on this computer
 
 ---
 
@@ -71,13 +62,10 @@ More examples are in [examples/EXAMPLES.md](./examples/EXAMPLES.md).
 
 ## Development
 
-```bash
-# One-time setup
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install -e ../fbf-core
-pip install -e ".[dev]"
+In the environment of the installation:
 
+```bash
+pip install -e ".[dev]"
 tools/check.sh             # lint, type check, and full test suite
 ```
 
@@ -122,11 +110,10 @@ fbf-cli/
 
 ## Architecture
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the architecture,
-including the Core boundary, exit codes, and settings.
+See [ARCHITECTURE.md](./ARCHITECTURE.md): the boundary with Core, exit codes, and settings.
 
 ---
 
 ## License
 
-MIT — see `pyproject.toml`.
+MIT. See [LICENSE](./LICENSE).

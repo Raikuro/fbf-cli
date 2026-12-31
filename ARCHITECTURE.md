@@ -1,10 +1,8 @@
 # FBF CLI Architecture
 
-`fbf-cli` is the command-line frontend of the FIRE Backtesting Framework. It sends studies
-to `fbf-api` and prints what the service answers. This document describes what the CLI owns,
-where its boundaries with the service and with Core are, and how its settings are
-resolved. The simulation engine is described in `fbf-core/ARCHITECTURE.md`, and the service
-in `fbf-api/ARCHITECTURE.md`.
+This document describes what the CLI owns, where its boundaries with the service and with Core
+are, and how its settings are resolved. The simulation engine is described in
+`fbf-core/ARCHITECTURE.md`, and the service in `fbf-api/ARCHITECTURE.md`.
 
 ---
 
@@ -20,14 +18,12 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
    └──► fbf-core ◄──────┘
 ```
 
-* `fbf-api` runs and stores the studies. The CLI has no other way to run one (D009).
-* The CLI uses Core only to read YAML studies, to write their definition, and to rank
-  configurations. Core never imports the CLI and works without it.
+* `fbf-api` runs and stores the studies. The CLI has no other way to run one
+  ([D009](docs/DECISIONS.md#d009-only-a-client-of-fbf-api)).
+* The CLI uses Core only to read YAML studies, to write their definition, to count their
+  configurations, and to rank configurations. Core never imports the CLI and works without it.
 * The CLI does not import `fbf-api`: they share only the HTTP routes. It neither imports nor
   calls `fbf-ui`.
-* The packages are versioned and released together, so the CLI declares
-  `fbf-core[numba]` without a version pin. Breaking changes are coordinated across the
-  repositories.
 
 ---
 
@@ -43,26 +39,16 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **Presentation:** tables, error messages, exported files, and exit codes.
 * **The CLI settings file**, `fbf-cli.toml` (section 5).
 
-It must not contain:
-
-* code that runs or stores studies, or waits for a run;
-* simulation arithmetic or domain logic, including copies of Core logic;
-* imports of Core internal modules (Tier 3).
+It must not run or store studies, wait for a run, or hold simulation arithmetic and domain
+logic.
 
 ---
 
 ## 3. Core API Boundary
 
-Core defines three access tiers in `fbf-core/ARCHITECTURE.md`. The CLI uses them as
-follows:
-
-| Tier | Modules | CLI production code | CLI tests |
-|------|---------|---|---|
-| 1 | `fbf.core` | allowed | allowed |
-| 2 | `fbf.core.domain`, `.domain.model`, `.domain.policies`, `.study`, `.optimization`, `.research` | allowed | allowed |
-| 3 | every other Core module | forbidden | only the documented allow-list |
-
-`tests/contract/test_cli_boundaries.py` enforces these rules and holds the allow-list.
+The CLI may import only the Core modules that
+[Absolute Rule 1](AGENTS.md#absolute-rules) lists. `tests/contract/test_cli_boundaries.py`
+enforces it.
 
 ---
 
@@ -73,8 +59,8 @@ follows:
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the request cannot be done, such as an unknown run or one in another state |
-| 2 | invalid arguments or study definition |
+| 1 | the request cannot be done, such as an unknown run, one in another state, or an output file that cannot be written |
+| 2 | invalid arguments or study definition, also when `fbf-api` refuses it |
 | 3 | the settings file cannot be used |
 | 4 | `fbf-api` does not answer, or fails |
 | 130 | interrupted |
@@ -87,9 +73,9 @@ The settings are in `fbf-cli.toml` at the root of the repository, kept in Git. I
 setting is `api.url`, the address of `fbf-api`, by default `http://127.0.0.1:8765`.
 
 * The CLI finds the file from the location of its package, not from the current directory.
-  An installation without a checkout has no file and uses the defaults.
+  An installation without a checkout has no file and uses the defaults
+  ([D010](docs/DECISIONS.md#d010-settings-in-a-file-of-the-repository)).
 * `--config FILE` selects another file. The CLI expands `~`, and the file must exist.
-* Nothing under the home directory is read or written.
 * An unknown name, a value that is not an http or https URL, or a file that cannot be read
   or parsed ends every command with code 3 before it does anything else. `--version` and no
   command do not read the file.

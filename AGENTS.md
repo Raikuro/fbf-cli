@@ -74,9 +74,6 @@ this checkout's `src/`, even though the shared `.venv` has an editable install
 of the primary checkout. A bare `pytest` in a worktree would test the primary
 checkout instead.
 
-For CI and releases, also validate against the *installed* `fbf-core` wheel
-(Absolute Rule 7), not a local source checkout.
-
 For changes to commands, also run the affected command and check its output, exit
 code, and error handling.
 
@@ -135,9 +132,7 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
 
 1. Create `src/fbf/cli/commands/<name>_command.py` implementing `BaseCommand`.
 2. Register the command class in `src/fbf/cli/commands/__init__.py` (`COMMANDS` dict).
-3. Write black-box unit tests in `tests/unit/test_<name>_command.py`.
-4. Update `fbf --help` output (auto-generated from `argparse` if properly registered).
-5. Run `tools/check.sh` with the affected tests before committing.
+3. Add its tests, as below.
 
 ---
 
@@ -159,27 +154,10 @@ See "Heavyweight ERN Workloads" in `fbf-core/AGENTS.md`.
 
 ## Internal Core Dependency
 
-Core, CLI, and UI are developed together and have not been published. The CLI
-declares an unpinned `fbf-core[numba]` dependency and local development uses an
-editable Core checkout:
-
-```toml
-dependencies = [
-    "fbf-core[numba]",
-    ...
-]
-```
-
-Install Core from the sibling checkout before installing CLI development
-dependencies:
-
-```bash
-pip install -e ../fbf-core
-pip install -e ".[dev]"
-```
-
-Run the full CLI test suite against the local Core before coordinating a
-release.
+Core, CLI, and UI are developed together and have not been published, so the CLI declares
+`fbf-core[numba]` without a version pin and development uses an editable Core checkout
+([installation](README.md#installation)). Breaking changes are coordinated across the
+repositories: run the full CLI test suite against the local Core before a release.
 
 ---
 
