@@ -12,4 +12,4 @@ reused. The next number is 012.
 
 | Card | Status | Priority |
 |---|---|---|
-| [011 - Review the architecture and its weak points](011-review-architecture.md) | proposed | low |
+| [011 - Review the architecture and its weak points](011-review-architecture.md) | approved | low |
