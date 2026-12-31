@@ -232,6 +232,8 @@ class ApiClient:
             message = f"fbf-api does not answer at {url}. {error}"
             if (method, path) == ("POST", "/runs"):
                 message += "\nThe run may exist. See the runs with: fbf list"
+            if method == "DELETE":
+                message += "\nThe run may have been deleted. See the runs with: fbf list"
             raise ServiceError(message, ExitCode.SERVICE_ERROR) from error
         if status == 204:
             return None

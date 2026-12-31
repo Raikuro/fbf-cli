@@ -276,3 +276,13 @@ def test_delete_shows_the_refusal_of_the_service(
     captured = capsys.readouterr()
     assert "it was resumed" in captured.err
     assert "Deleted" not in captured.out
+
+
+def test_delete_without_an_answer_says_that_it_may_have_worked(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.answer("GET", f"/runs/{UUID}", run_answer(state="failed"))
+    service.answer("DELETE", f"/runs/{UUID}", None)
+
+    assert cli("delete", UUID, "--yes") == ExitCode.SERVICE_ERROR
+    assert "The run may have been deleted" in capsys.readouterr().err
