@@ -53,7 +53,7 @@ def test_validate_whole_output_and_body(
     assert count_configurations(config) == 3
     assert StudyDefinition.from_text(request.body.decode()) == StudyDefinition(
         config,
-        Money(Decimal("1000000"), Currency.EUR),
+        Money(Decimal(1000000), Currency.EUR),
     )
 
 

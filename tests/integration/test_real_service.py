@@ -102,7 +102,8 @@ class Service:
     def wait_until(self, condition: Callable[[], bool]) -> None:
         end = time.monotonic() + _DEADLINE_SECONDS
         while not condition():
-            assert time.monotonic() < end and self.process.poll() is None, self.log.read_text()
+            assert time.monotonic() < end, self.log.read_text()
+            assert self.process.poll() is None, self.log.read_text()
             time.sleep(0.1)
 
 
@@ -169,7 +170,7 @@ def test_a_study_from_its_file_to_its_exported_results(
 
     # What Core says of the same study, without the service.
     config = StudyConfiguration.from_yaml(load_yaml(file))
-    capital = Money(Decimal("1000000"), Currency.EUR)
+    capital = Money(Decimal(1000000), Currency.EUR)
     study = open_study(StudyDefinition(config, capital), str(_DATA_DIR))
     outcomes = run_cohort_batch(study, range(len(study.cohorts))).outcomes
     failed = [
@@ -177,7 +178,8 @@ def test_a_study_from_its_file_to_its_exported_results(
         for index in range(3)
     ]
 
-    assert len(study.cohorts) == 132 and any(failed)
+    assert len(study.cohorts) == 132
+    assert any(failed)
 
     cells = output("results", run).splitlines()
     assert len(cells) == 3
