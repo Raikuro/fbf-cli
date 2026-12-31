@@ -1,6 +1,6 @@
 # 012 - Delete Runs, and Check That an Export Is Whole
 
-- **Status:** proposed
+- **Status:** approved
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-31
