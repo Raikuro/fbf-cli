@@ -1,6 +1,6 @@
 # 012 - Delete Runs, and Check That an Export Is Whole
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-31
@@ -17,5 +17,10 @@ simulation, which can now happen if the run is deleted meanwhile.
 
 ## Acceptance criteria
 
-- [ ] The command deletes a run that has ended, and explains the refusal of an active one
-- [ ] An incomplete export is an error and leaves no file
+- [x] The command deletes a run that has ended, and explains the refusal of an active one
+- [x] An incomplete export is an error and leaves no file
+
+## Resolution
+
+`fbf delete` asks first, unless `--yes` is given, and says how to end an active run. `fbf export` is an error, without a file,
+if simulations are missing. `fbf list` starts again if a run is deleted between two pages.

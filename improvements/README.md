@@ -12,4 +12,4 @@ reused. The next number is 013.
 
 | Card | Status | Priority |
 |---|---|---|
-| [012 - Delete Runs, and Check That an Export Is Whole](012-delete-runs.md) | approved | medium |
+| [012 - Delete Runs, and Check That an Export Is Whole](012-delete-runs.md) | done | medium |
