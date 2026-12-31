@@ -59,6 +59,7 @@ because the local gate already checks each change.
 
 **Consequence:** Between releases nothing checks Python 3.13 or a clean environment
 automatically. Start the workflow by hand after a risky dependency or packaging change.
+The workflow installs Core from `main`; fix its version in the first release, or a tag would test the Core of another day.
 
 ---
 
@@ -75,7 +76,9 @@ other client used. One gateway gives one queue, one memory limit, and one place 
 
 **Alternatives rejected:** A local mode when the service does not answer, because there would be two
 ways to run and store a study. Waiting for the result, because the service answers at once and a run can
-take long. An HTTP library, because a few JSON requests do not need one.
+take long. An HTTP library, because a few JSON requests do not need one. A package with the client that
+`fbf-ui` also has: they share only about 115 lines of answer types, equal on 2026-12-31, and each needs its own
+retries, errors, and pages. It would be one more package to install and version.
 
 **Consequence:** Without the service only `config` works, and the error says how to start it. Scripts
 that read results from the output of `run` must ask for them when the run is completed.

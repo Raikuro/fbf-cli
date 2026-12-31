@@ -1,6 +1,6 @@
 # 011 - Review the Architecture and Its Weak Points
 
-- **Status:** approved
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** low
 - **Created:** 2026-12-31
@@ -22,5 +22,10 @@ Review the client against its boundaries. Each confirmed weak point becomes a ca
 
 ## Acceptance criteria
 
-- [ ] Each point above is confirmed with evidence, or discarded with the reason
-- [ ] Each confirmed one has a card or a decision
+- [x] Each point above is confirmed with evidence, or discarded with the reason
+- [x] Each confirmed one has a card or a decision
+
+## Resolution
+
+Reviewed on 2026-12-31. The two clients stay separate (D009). Their 14 shared types are equal to those of the service today.
+The version of Core is fixed at the first release (D007). Card 012 came out of the review of `fbf-api`.
