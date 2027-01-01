@@ -90,10 +90,10 @@ that read results from the output of `run` must ask for them when the run is com
 
 ## D010. Settings in a File of the Repository
 
-**Decision:** The settings of the CLI are in `fbf-cli.toml` at the root of its repository, kept in
-Git. The CLI does not read files outside its repository on its own. Its only setting is `api.url`.
-`--config` selects another file only when the user names it. No setting or option is accepted and
-then ignored. [`ARCHITECTURE.md`](../ARCHITECTURE.md#5-settings) says how the file is resolved.
+**Decision:** The settings of the CLI are in a file of its repository, kept in Git. The CLI does not
+read files outside its repository on its own, only one that the user names. No setting is accepted and
+then ignored. [`ARCHITECTURE.md`](../ARCHITECTURE.md#5-settings) says which file, what it holds, and
+how it is resolved.
 
 **Why:** The settings are in one clear place, with the code that uses them. A mistake in them is reported
 instead of sending a study to the default address.
