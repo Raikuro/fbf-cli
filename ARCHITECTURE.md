@@ -8,8 +8,8 @@ settings are resolved. The simulation engine is described in
 
 ## 1. Place in the System
 
-FBF has four standalone Git repositories, cloned side by side. There is no parent
-repository.
+The code of FBF is in four Git repositories, and the research data in a fifth one,
+[`fbf-data`](https://github.com/Raikuro/fbf-data). This is the part that the CLI uses:
 
 ```
             HTTP
@@ -20,8 +20,8 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 
 * `fbf-api` runs and stores the studies. The CLI has no other way to run one
   ([D009](docs/DECISIONS.md#d009-only-a-client-of-fbf-api)).
-* The CLI does not import or install Core. The service reads each study, and gives every figure
-  that the CLI shows.
+* The CLI does not import or install Core. The service reads each study and calculates its
+  results. From them the CLI only derives what it prints, such as a success rate from a count.
 * The CLI does not import `fbf-api`: they share only the HTTP routes. It neither imports nor
   calls `fbf-ui`.
 
@@ -35,8 +35,8 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **Command dispatch:** each command is a `BaseCommand` registered in `COMMANDS`.
 * **The HTTP client** of `fbf-api`, in `api_client.py`, with the types of its answers.
 * **The YAML format:** `study_file.py` reads the file and turns it into JSON, with dates as ISO
-  text, and refuses what JSON cannot hold. The service checks the content, and does not know the
-  format.
+  text, and refuses the values that JSON has no type for, such as binary data. The service checks
+  the content, also that each number is finite, and does not know the format.
 * **Presentation:** tables, the order of `compare`, error messages, exported files, and exit codes. `fbf-api` writes the
   CSV of a summary and of the simulations, and `export` saves those bytes.
 * **The CLI settings file**, `fbf-cli.toml` (section 5).

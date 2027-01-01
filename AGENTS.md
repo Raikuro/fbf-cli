@@ -81,8 +81,8 @@ document the task needs. This file wins where they differ. Read
 * Never use `git stash`.
 * When a change spans repositories, integrate `fbf-core` first, then test each
   consumer against it.
-* The version is in `pyproject.toml` and in the package's `__version__`; change
-  both together.
+* The version is in `pyproject.toml`, in the package's `__version__`, and in the
+  fallback of `_get_version` in `main.py`; change them together.
 * The real-service tests use the primary Core checkout by default. To test against
   a Core worktree, set `FBF_CORE_SRC=../fbf-core_wt_<task>/src`.
 

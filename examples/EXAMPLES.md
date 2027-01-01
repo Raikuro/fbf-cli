@@ -3,7 +3,7 @@
 Studies to run from the repository root. Each file explains its own configuration.
 
 The CLI sends them to `fbf-api`, which must be running and has the data: see its
-[README](../../fbf-api/README.md).
+[README](https://github.com/Raikuro/fbf-api#readme).
 
 | Study | Shows |
 |---|---|
