@@ -2,13 +2,13 @@
 
 This document describes what the CLI owns, where its boundary with the service is, and how its
 settings are resolved. The simulation engine is described in
-`fbf-core/ARCHITECTURE.md`, and the service in `fbf-api/ARCHITECTURE.md`.
+`fbf-core/ARCHITECTURE.md`, and the service in `fbf-core/api/ARCHITECTURE.md`.
 
 ---
 
 ## 1. Place in the System
 
-The code of FBF is in four Git repositories, and the research data in a fifth one,
+The code of FBF is in three Git repositories, with the service and Core in the same one, and the research data in a fourth one,
 [`fbf-data`](https://github.com/Raikuro/fbf-data). This is the part that the CLI uses:
 
 ```

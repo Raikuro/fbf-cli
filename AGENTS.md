@@ -84,8 +84,8 @@ document the task needs. This file wins where they differ. Read
   consumer against it.
 * The version is in `pyproject.toml`, in the package's `__version__`, and in the
   fallback of `_get_version` in `main.py`; change them together.
-* The real-service tests use the primary Core checkout by default. To test against
-  a Core worktree, set `FBF_CORE_SRC=../fbf-core_wt_<task>/src`.
+* The real-service tests use the service and Core of the primary checkout of `fbf-core` by default.
+  To test against a worktree of it, set `FBF_CORE_SRC=../fbf-core_wt_<task>/src`.
 
 ### Language
 
@@ -118,7 +118,7 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
 * Unit tests (per-command): `tests/unit/test_<command>_command.py`, with the fake service of
   `tests/support.py`
 * A real service: `tests/integration/test_real_service.py`. It starts `fbf-api` and an empty
-  PostgreSQL in Docker from the installed checkout `../fbf-api`, or the one in `FBF_API_DIR`, and
+  PostgreSQL in Docker from `../fbf-core/api`, with its `.venv`, and
   reads the data of `../fbf-core`. It is skipped without them. CI does not have them.
 * Boundary contract tests: `tests/contract/`
 

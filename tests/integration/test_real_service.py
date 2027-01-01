@@ -1,6 +1,6 @@
 """The commands against a real fbf-api, with its supervisor and an empty PostgreSQL.
 
-It needs Docker and an installed checkout of fbf-api next to this repository, or in ``FBF_API_DIR``.
+It needs Docker, and a checkout of fbf-core next to this repository with its service installed.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from fbf.cli.main import main
 from fbf.cli.study_file import read_study
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-# FBF_CORE_SRC is the src of another checkout of Core for the service.
+# FBF_CORE_SRC is the src of another checkout of fbf-core, whose service, in api, is tested.
 _CORE = (
     Path(os.environ["FBF_CORE_SRC"]).resolve().parent
     if os.environ.get("FBF_CORE_SRC")
@@ -71,17 +71,19 @@ withdrawal_policy: {type: FixedRealWithdrawalPolicy, withdrawal_RATES}
 _DEADLINE_SECONDS = 60
 
 
-def _service_checkout() -> Path:
-    if configured := os.environ.get("FBF_API_DIR"):
-        return Path(configured).resolve()
-    # The primary checkout, also from a worktree, which is next to it.
-    return _REPOSITORY.parent / "fbf-api"
-
-
-_SERVICE = _service_checkout()
-if not (_SERVICE / ".venv" / "bin" / "fbf-api").exists() or not _DATA_DIR.is_dir():
+_SERVICE = _CORE / "api"
+# A worktree of fbf-core uses the environment of the primary checkout, unless it has its own.
+_COMMANDS = next(
+    (
+        commands
+        for checkout in (_CORE, _REPOSITORY.parent / "fbf-core")
+        if (commands := checkout / "api" / ".venv" / "bin").joinpath("fbf-api").exists()
+    ),
+    None,
+)
+if _COMMANDS is None or not _DATA_DIR.is_dir():
     pytest.skip(
-        "needs checkouts of fbf-api and fbf-core, and the data of tools/fetch_data.py in fbf-core",
+        "needs a checkout of fbf-core with api/.venv and the data of tools/fetch_data.py",
         allow_module_level=True,
     )
 
@@ -110,9 +112,9 @@ class Service:
         )
         environment = os.environ | {
             "FBF_API_CONFIG": str(settings),
-            "PATH": f"{_SERVICE / '.venv' / 'bin'}:{os.environ['PATH']}",
+            "PATH": f"{_COMMANDS}:{os.environ['PATH']}",
             # Not the one of the tests, which has the CLI.
-            "PYTHONPATH": os.environ.get("FBF_CORE_SRC", ""),
+            "PYTHONPATH": f"{_SERVICE / 'src'}:{_CORE / 'src'}",
         }
         with self.log.open("wb") as log:
             self.process = subprocess.Popen(

@@ -36,7 +36,7 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 |---|---|
 | Python 3.13 or later | |
 | PyYAML | Reading the studies |
-| A running [`fbf-api`](https://github.com/Raikuro/fbf-api#readme) | Every command that uses the service |
+| A running [`fbf-api`](https://github.com/Raikuro/fbf-core/tree/main/api#readme) | Every command that uses the service |
 
 The package is not published yet, so install it from a checkout:
 
@@ -50,7 +50,7 @@ pip install -e .
 
 ## Quick Start
 
-Start `fbf-api` first, as its [README](https://github.com/Raikuro/fbf-api#readme) explains. The service has the data.
+Start `fbf-api` first, as its [README](https://github.com/Raikuro/fbf-core/tree/main/api#readme) explains. The service has the data.
 
 ```bash
 fbf validate examples/studies/multi_policy.yaml
@@ -67,7 +67,7 @@ fbf compare <uuid> --start "cape>20"
 fbf highest-rates <uuid> --start "cape<=20" --start "drawdown>0.1"
 ```
 
-[`fbf-api`](https://github.com/Raikuro/fbf-api#readme) gives the conditions. `compare --start` does not work with
+[`fbf-api`](https://github.com/Raikuro/fbf-core/tree/main/api#readme) gives the conditions. `compare --start` does not work with
 `--group-by cohort`.
 
 If the service is not at `http://127.0.0.1:8765`, edit `api.url` in
