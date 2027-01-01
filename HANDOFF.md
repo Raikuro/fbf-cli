@@ -15,5 +15,5 @@ None.
 
 ## Environment notes
 
-- The `.venv` uses Python 3.14, while CI uses 3.13 and runs only for releases (D007).
+- The `.venv` uses Python 3.14, and CI uses 3.13 and 3.14. CI runs only for releases (D007).
 - `tests/integration/test_real_service.py` takes about 10 seconds and needs Docker and `../fbf-core/api/.venv`.
