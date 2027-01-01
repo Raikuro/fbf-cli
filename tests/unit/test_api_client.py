@@ -10,7 +10,7 @@ from uuid import UUID as Uuid
 
 import pytest
 
-from fbf.cli.api_client import ApiClient, HighestRatesAnswer
+from fbf.cli.api_client import ApiClient, HighestRatesAnswer, ServiceError
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 from tests.conftest import RunCli
@@ -330,3 +330,28 @@ def test_stops_asking_a_service_that_is_always_busy(
     assert cli("status", UUID) == ExitCode.SERVICE_ERROR
     assert len(service.requests) == 4
     assert "too many requests are waiting" in capsys.readouterr().err
+
+
+def test_csv_asks_again_when_the_service_is_busy(
+    service: FakeService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("fbf.cli.api_client.time.sleep", waits.append)
+    service.headers["Retry-After"] = "5"
+    service.refuse("GET", f"/runs/{UUID}/outcomes.csv", 503, "too many exports are running")
+    service.answer("GET", f"/runs/{UUID}/outcomes.csv", b"a\n1\n")
+
+    assert b"".join(ApiClient(service.url).csv(_RUN, "outcomes")) == b"a\n1\n"
+    assert waits == [5]
+
+
+def test_csv_with_a_length_that_is_cut_is_an_error() -> None:
+    address, thread, server = _raw_server(
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nContent-Length: 999\r\n\r\na\n"
+    )
+    try:
+        with pytest.raises(ServiceError, match="did not send the whole file"):
+            list(ApiClient(address).csv(_RUN, "summary"))
+    finally:
+        thread.join(timeout=1)
+        server.close()

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import csv
-import io
 import json
 from pathlib import Path
 from typing import Any
@@ -10,7 +8,7 @@ import pytest
 
 from fbf.cli.error_handling import ExitCode
 from tests.conftest import RunCli
-from tests.support import UUID, FakeService, run_answer
+from tests.support import UUID, Cut, FakeService, run_answer
 
 
 def _results(complete: bool = True, simulations: int = 2) -> dict[str, Any]:
@@ -52,55 +50,66 @@ def _outcome(index: int = 0, cohort: int = 0) -> dict[str, Any]:
 def test_export_outcomes_csv(
     service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    # Larger than a chunk, so it arrives in several.
+    sent = b"configuration_index,final_wealth\n" + b"0,123.45\n" * 20_000
     service.answer("GET", f"/runs/{UUID}/results", _results())
-    service.answer("GET", f"/runs/{UUID}", run_answer(study_name='A, "Study"'))
-    service.answer(
-        "GET",
-        f"/runs/{UUID}/outcomes",
-        {"complete": True, "outcomes": [_outcome()], "next": "after"},
-    )
-    service.answer(
-        "GET",
-        f"/runs/{UUID}/outcomes",
-        {"complete": True, "outcomes": [_outcome(cohort=1)], "next": None},
-    )
+    service.answer("GET", f"/runs/{UUID}/outcomes.csv", sent)
     csv_path = tmp_path / "outcomes.csv"
 
     assert cli("export", UUID, "--output", csv_path) == ExitCode.SUCCESS
-    captured = capsys.readouterr()
-    assert "Rows:           2" in captured.out
-    assert csv_path.exists()
-    rows = list(csv.DictReader(io.StringIO(csv_path.read_text())))
-    assert rows[0] == {
-        "configuration_index": "0",
-        "horizon_years": "30",
-        "equity_allocation": "0.75",
-        "withdrawal_rate": "0.04",
-        "cohort_index": "0",
-        "cohort_date": "2026-01-01",
-        "success": "true",
-        "failure_month": "",
-        "failure_state": "",
-        "final_wealth": "123.45",
-        "max_drawdown": "0.1",
-        "months_simulated": "360",
-    }
-    assert service.requests[-2].query == {"limit": "10000", "configuration_index": "0"}
-    assert service.requests[-1].query["after"] == "after"
+    assert "Rows:           20,000" in capsys.readouterr().out
+    assert csv_path.read_bytes() == sent
+    assert [request.path for request in service.requests] == [
+        f"/runs/{UUID}/results",
+        f"/runs/{UUID}/outcomes.csv",
+    ]
+    assert service.requests[-1].query == {}
 
 
 def test_export_summary(
     service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    sent = b"configuration_index,success_rate\n0,1.0\n"
     service.answer("GET", f"/runs/{UUID}/results", _results())
-    service.answer("GET", f"/runs/{UUID}", run_answer())
+    service.answer("GET", f"/runs/{UUID}/summary.csv", sent)
 
     assert cli("export", UUID, "--data", "summary", "--output", str(tmp_path)) == ExitCode.SUCCESS
-    output = tmp_path / f"{UUID}_summary.csv"
-    row = next(csv.DictReader(io.StringIO(output.read_text())))
-    assert row["success_rate"] == "1.0"
-    assert row["lowest_final_wealth"] == "100.00"
+    assert (tmp_path / f"{UUID}_summary.csv").read_bytes() == sent
     assert "Rows:           1" in capsys.readouterr().out
+
+
+def test_export_one_configuration_as_csv(
+    service: FakeService, cli: RunCli, tmp_path: Path
+) -> None:
+    service.answer("GET", f"/runs/{UUID}/results", _results())
+    service.answer("GET", f"/runs/{UUID}/outcomes.csv", b"configuration_index\n0\n")
+
+    assert cli("export", UUID, "--configuration", 0, "--output", tmp_path) == ExitCode.SUCCESS
+    assert service.requests[-1].query == {"configuration_index": "0"}
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [(Cut(b"configuration_index\n0\n"), 200), (b"<html>not the service</html>", 502)],
+)
+def test_export_of_a_csv_that_fails_writes_no_file(
+    service: FakeService,
+    cli: RunCli,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    answer: bytes,
+    status: int,
+) -> None:
+    service.answer("GET", f"/runs/{UUID}/results", _results())
+    service.answer("GET", f"/runs/{UUID}/outcomes.csv", answer, status)
+    path = tmp_path / "old.csv"
+    path.write_text("keep me")
+
+    assert cli("export", UUID, "--output", path) == ExitCode.SERVICE_ERROR
+    message = "did not send the whole file" if status == 200 else "does not look like fbf-api"
+    assert message in capsys.readouterr().err
+    assert path.read_text() == "keep me"
+    assert not list(tmp_path.glob(".*"))
 
 
 def test_export_outcomes_json(
@@ -240,7 +249,7 @@ def test_export_service_failure_keeps_old_file(
     path = tmp_path / "old.csv"
     path.write_text("keep me")
 
-    assert cli("export", UUID, "--output", path) == ExitCode.SERVICE_ERROR
+    assert cli("export", UUID, "--format", "json", "--output", path) == ExitCode.SERVICE_ERROR
     assert "second page failed" in capsys.readouterr().err
     assert path.read_text() == "keep me"
     assert not list(tmp_path.glob(".*"))
@@ -287,7 +296,7 @@ def test_export_where_it_cannot_write(
     service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     service.answer("GET", f"/runs/{UUID}/results", _results())
-    service.answer("GET", f"/runs/{UUID}", run_answer())
+    service.answer("GET", f"/runs/{UUID}/outcomes.csv", b"configuration_index\n0\n")
     tmp_path.joinpath("file").write_text("not a directory")
 
     assert cli("export", UUID, "--output", tmp_path / "file" / "rows.csv") == ExitCode.ERROR
@@ -298,7 +307,7 @@ def test_export_to_a_directory_with_a_suffix_and_through_a_link(
     service: FakeService, cli: RunCli, tmp_path: Path
 ) -> None:
     service.answer("GET", f"/runs/{UUID}/results", _results())
-    service.answer("GET", f"/runs/{UUID}", run_answer())
+    service.answer("GET", f"/runs/{UUID}/summary.csv", b"configuration_index\n0\n")
     directory = tmp_path / "results.d"
     directory.mkdir()
     assert cli("export", UUID, "--data", "summary", "--output", directory) == ExitCode.SUCCESS
@@ -324,7 +333,8 @@ def test_export_with_simulations_missing_writes_nothing(
     service.answer("GET", f"/runs/{UUID}/trajectories", months)
 
     for data, received in (("outcomes", 1), ("months", 0)):
-        arguments = ("export", UUID, "--data", data, "--configuration", 0, "--output", tmp_path)
+        arguments = ("export", UUID, "--data", data, "--configuration", 0, "--format", "json",
+                     "--output", tmp_path)
         assert cli(*arguments) == ExitCode.ERROR
         assert f"gave {received} of the 2 simulations" in capsys.readouterr().err
-    assert not list(tmp_path.glob("*.csv")) + list(tmp_path.glob(".*"))
+    assert not list(tmp_path.glob("*.json")) + list(tmp_path.glob(".*"))

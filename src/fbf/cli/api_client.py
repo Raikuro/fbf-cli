@@ -5,9 +5,9 @@ from __future__ import annotations
 import contextlib
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from decimal import Decimal
-from http.client import HTTPException
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import TYPE_CHECKING, Any, TypedDict, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -27,6 +27,7 @@ _HINT_TIMEOUT_SECONDS = 5
 _BUSY_ATTEMPTS = 60
 # How many times to read the list of runs, which starts again if a run is deleted meanwhile.
 _LIST_ATTEMPTS = 3
+_CHUNK_BYTES = 64 * 1024
 _HOW_TO_START = """\
 To start it, in the checkout of fbf-api:
   docker compose up -d --wait
@@ -196,25 +197,36 @@ class ApiClient:
         self._opener = build_opener(ProxyHandler({}))
 
     def _request(self, method: str, path: str, definition_text: str | None = None) -> Any:
-        for _ in range(_BUSY_ATTEMPTS):
-            try:
-                return self._request_once(method, path, definition_text)
-            except _Busy as busy:
-                time.sleep(busy.seconds)
-        return self._request_once(method, path, definition_text)
+        return _when_free(lambda: self._request_once(method, path, definition_text))
 
     def _request_once(
         self, method: str, path: str, definition_text: str | None, timeout: float | None = None
     ) -> Any:
+        try:
+            with self._open(method, path, definition_text, timeout) as response:
+                status = response.status
+                raw = response.read()
+        except (HTTPException, OSError) as error:  # the request was already sent
+            raise self._lost(method, path, error) from error
+        if status == 204:
+            return None
+        try:
+            return json.loads(raw)
+        except ValueError as error:
+            raise _does_not_look_like_the_service(self._base_url, status) from error
+
+    def _open(
+        self, method: str, path: str, definition_text: str | None = None,
+        timeout: float | None = None,
+    ) -> HTTPResponse:
+        """Send a request, and return the answer before its body is read."""
         url = self._base_url
         body = None if definition_text is None else definition_text.encode()
         request = Request(url + path, data=body, method=method)
         if body is not None:
             request.add_header("Content-Type", "application/json")
         try:
-            with self._opener.open(request, timeout=timeout or _TIMEOUT_SECONDS) as response:
-                status = response.status
-                raw = response.read()
+            response = self._opener.open(request, timeout=timeout or _TIMEOUT_SECONDS)
         except HTTPError as error:
             with contextlib.suppress(HTTPException, OSError):
                 refusal = _refusal(url, error.code, error.read())
@@ -229,18 +241,17 @@ class ApiClient:
                 ExitCode.SERVICE_ERROR,
             ) from error
         except (HTTPException, OSError) as error:  # the request was already sent
-            message = f"fbf-api does not answer at {url}. {error}"
-            if (method, path) == ("POST", "/runs"):
-                message += "\nThe run may exist. See the runs with: fbf list"
-            if method == "DELETE":
-                message += "\nThe run may have been deleted. See the runs with: fbf list"
-            raise ServiceError(message, ExitCode.SERVICE_ERROR) from error
-        if status == 204:
-            return None
-        try:
-            return json.loads(raw)
-        except ValueError as error:
-            raise _does_not_look_like_the_service(url, status) from error
+            raise self._lost(method, path, error) from error
+        return cast(HTTPResponse, response)
+
+    def _lost(self, method: str, path: str, error: Exception) -> ServiceError:
+        """Return the error for a request that was sent and got no whole answer."""
+        message = f"fbf-api does not answer at {self._base_url}. {error}"
+        if (method, path) == ("POST", "/runs"):
+            message += "\nThe run may exist. See the runs with: fbf list"
+        if method == "DELETE":
+            message += "\nThe run may have been deleted. See the runs with: fbf list"
+        return ServiceError(message, ExitCode.SERVICE_ERROR)
 
     def _pages(self, path: str, query: dict[str, str | int], cursor: str) -> Iterator[Any]:
         """Follow ``next``, which goes back to the service in the parameter ``cursor``."""
@@ -308,6 +319,30 @@ class ApiClient:
             query["configuration_index"] = configuration_index
         return self._pages(f"/runs/{uuid}/outcomes", query, "after")
 
+    def csv(
+        self, uuid: UUID, data: str, configuration_index: int | None = None
+    ) -> Iterator[bytes]:
+        """Yield in chunks the CSV of the ``summary`` or the ``outcomes`` of a completed run.
+
+        Raises ``ServiceError``, also after some chunks, if the file does not arrive whole.
+        """
+        path = f"/runs/{uuid}/{data}.csv"
+        if configuration_index is not None:
+            path += f"?{urlencode({'configuration_index': configuration_index})}"
+        with _when_free(lambda: self._open("GET", path)) as response:
+            if response.headers.get_content_type() != "text/csv":
+                raise _does_not_look_like_the_service(self._base_url, response.status)
+            try:
+                while chunk := response.read(_CHUNK_BYTES):
+                    yield chunk
+                # A body with a length ends without an error when it is cut.
+                if response.length:
+                    raise IncompleteRead(b"", response.length)
+            except (HTTPException, OSError) as error:
+                raise ServiceError(
+                    f"fbf-api did not send the whole file. {error}", ExitCode.SERVICE_ERROR
+                ) from error
+
     def trajectories(
         self, uuid: UUID, configuration_index: int, first_cohort: int, cohorts: int
     ) -> TrajectoriesAnswer:
@@ -320,6 +355,16 @@ class ApiClient:
             }
         )
         return cast(TrajectoriesAnswer, self._request("GET", f"/runs/{uuid}/trajectories?{query}"))
+
+
+def _when_free[Answer](ask: Callable[[], Answer]) -> Answer:
+    """Ask again while the service says that it is busy, and how long to wait."""
+    for _ in range(_BUSY_ATTEMPTS):
+        try:
+            return ask()
+        except _Busy as busy:
+            time.sleep(busy.seconds)
+    return ask()
 
 
 def api_client(context: ExecutionContext) -> ApiClient:

@@ -36,7 +36,8 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **The HTTP client** of `fbf-api`, in `api_client.py`, with the types of its answers.
 * **The YAML format:** `study_file.py` reads the file. Core checks its content, as a mapping,
   and does not know the format.
-* **Presentation:** tables, error messages, exported files, and exit codes.
+* **Presentation:** tables, error messages, exported files, and exit codes. `fbf-api` writes the
+  CSV of a summary and of the simulations, and `export` saves those bytes.
 * **The CLI settings file**, `fbf-cli.toml` (section 5).
 
 It must not run or store studies, wait for a run, or hold simulation arithmetic and domain

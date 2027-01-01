@@ -1,6 +1,7 @@
 """ExportCommand — write the results of a completed run to a file.
 
-The rows go from the service to the file one by one: a run can have hundreds of thousands.
+The service writes the CSV of the simulations and of the summary, and the command saves it as it
+arrives: a run can have millions of lines. The other files are written here, row by row.
 """
 
 from __future__ import annotations
@@ -112,6 +113,16 @@ def _write_csv(file: TextIO, rows: Iterator[_Row]) -> int:
     return count
 
 
+def _save_csv(path: Path, chunks: Iterator[bytes]) -> int:
+    """Save the CSV of the service, and return its number of rows."""
+    lines = 0
+    with path.open("wb") as file:
+        for chunk in chunks:
+            file.write(chunk)
+            lines += chunk.count(b"\n")  # no value has a line break
+    return lines - 1  # the header
+
+
 def _write_json(file: TextIO, rows: Iterator[_Row], header: dict[str, str]) -> int:
     file.write(json.dumps(header, ensure_ascii=False)[:-1] + ', "rows": [')
     count = 0
@@ -168,8 +179,6 @@ class ExportCommand(BaseCommand):
                 f"run {args.uuid} has no configuration {args.configuration}",
                 ExitCode.VALIDATION_ERROR,
             )
-        study_name = client.run(args.uuid)["study_name"]
-
         path: Path = args.output
         if path.is_dir() or not path.suffix:
             path = path / f"{args.uuid}_{args.data}.{args.format}"
@@ -179,17 +188,21 @@ class ExportCommand(BaseCommand):
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             try:
-                with temporary.open("w", encoding="utf-8", newline="") as file:
-                    rows = _ROWS[args.data](client, args.uuid, chosen)
-                    if args.format == "csv":
-                        count = _write_csv(file, rows)
-                    else:
-                        header = {
-                            "run": str(args.uuid),
-                            "study_name": study_name,
-                            "data": args.data,
-                        }
-                        count = _write_json(file, rows, header)
+                if args.format == "csv" and args.data != "months":
+                    chunks = client.csv(args.uuid, args.data, args.configuration)
+                    count = _save_csv(temporary, chunks)
+                else:
+                    with temporary.open("w", encoding="utf-8", newline="") as file:
+                        rows = _ROWS[args.data](client, args.uuid, chosen)
+                        if args.format == "csv":
+                            count = _write_csv(file, rows)
+                        else:
+                            header = {
+                                "run": str(args.uuid),
+                                "study_name": client.run(args.uuid)["study_name"],
+                                "data": args.data,
+                            }
+                            count = _write_json(file, rows, header)
                 temporary.replace(path)
             finally:
                 temporary.unlink(missing_ok=True)

@@ -69,7 +69,8 @@ The workflow installs Core from `main`; fix its version in the first release, or
 wait for a run, and has no data directory. `validate` asks the service for an estimate. `optimize`
 sends a study with a grid of rates (D048 of `fbf-core`), and `highest-rates` and `compare` read a
 completed run. `compare` ranks the figures that the service calculates for each configuration, and reads
-simulations only with `--group-by cohort`. The HTTP client uses only the standard library.
+simulations only with `--group-by cohort`. `export` saves the CSV of a summary and of the simulations as
+the service writes it. The HTTP client uses only the standard library.
 
 **Why:** A run in the CLI process ends with the terminal, and its results were in a database that no
 other client used. One gateway gives one queue, one memory limit, and one place for the results.

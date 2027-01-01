@@ -200,6 +200,13 @@ def test_a_study_from_its_file_to_its_exported_results(
         for item in outcomes
     }
 
+    summary = tmp_path / "summary.csv"
+    assert "Rows:           3" in output("export", run, "--data", "summary", "--output", summary)
+    with summary.open(newline="") as table:
+        assert [int(row["successes"]) for row in csv.DictReader(table)] == [
+            132 - count for count in failed
+        ]
+
     months = tmp_path / "months.json"
     output("export", run, "--data", "months", "--configuration", 1, "--format", "json",
            "--output", months)
