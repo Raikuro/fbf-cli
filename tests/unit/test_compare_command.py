@@ -127,11 +127,10 @@ def test_groups_by_cohort(cli: RunCli, capsys: pytest.CaptureFixture[str]) -> No
 
 
 @pytest.mark.usefixtures("run")
-@pytest.mark.parametrize("group_by", ["global", "parameter_config"])
 def test_reads_no_simulation_to_rank_configurations(
-    group_by: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert cli("compare", UUID, "--group-by", group_by) == ExitCode.SUCCESS
+    assert cli("compare", UUID, "--group-by", "global") == ExitCode.SUCCESS
 
     assert [request.path for request in service.requests] == [
         f"/runs/{UUID}/results",
@@ -182,11 +181,14 @@ def test_by_cohort_reads_only_what_the_filter_chooses(
     ]
 
 
-@pytest.mark.usefixtures("run")
-def test_groups_by_configuration(cli: RunCli, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli("compare", UUID, "--group-by", "parameter_config") == ExitCode.SUCCESS
+def test_refuses_a_grouping_that_ranks_each_strategy_alone(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        cli("compare", UUID, "--group-by", "parameter_config")
 
-    assert sorted(row[1] for row in _rows(capsys.readouterr().out)) == [_A, _B, _C]
+    assert "invalid choice" in capsys.readouterr().err
+    assert not service.requests
 
 
 @pytest.mark.usefixtures("run")
