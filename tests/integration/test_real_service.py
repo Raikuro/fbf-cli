@@ -262,6 +262,40 @@ def test_a_study_from_its_file_to_its_exported_results(
     assert {item["uuid"] for item in left} == {cancelled, search}
 
 
+def test_study_with_its_own_cpi_file(
+    service: Service, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = _DATA_DIR / "cpi.csv"
+    cpi = tmp_path / "cpi.csv"
+    cpi.write_bytes(source.read_bytes())
+    file = tmp_path / "own-data.yaml"
+    file.write_text(_STUDY + "dataset:\n  files:\n    cpi: cpi.csv\n")
+
+    service.start("serve")
+    service.wait_until(lambda: service.cli("list") == ExitCode.SUCCESS)
+
+    capsys.readouterr()
+    assert service.cli("validate", file) == ExitCode.SUCCESS
+    assert "Validation: PASSED" in capsys.readouterr().out
+
+    sent = service.cli("run", file)
+    assert sent == ExitCode.SUCCESS
+    run = _field(capsys.readouterr().out, "Run")
+    service.start("work")
+
+    def completed() -> bool:
+        capsys.readouterr()
+        assert service.cli("status", run) == ExitCode.SUCCESS
+        return _field(capsys.readouterr().out, "State") == "completed"
+
+    service.wait_until(completed)
+
+    summary = tmp_path / "summary.csv"
+    assert service.cli("export", run, "--data", "summary", "--output", summary) == ExitCode.SUCCESS
+    with summary.open(newline="") as table:
+        assert list(csv.DictReader(table))
+
+
 def test_reads_studies_as_core_does(
     service: Service, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

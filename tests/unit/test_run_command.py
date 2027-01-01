@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -139,3 +140,132 @@ def test_a_refusal_that_is_not_of_the_study_keeps_its_words(
 
     assert cli("run", "examples/studies/basic_minimal.yaml") == ExitCode.VALIDATION_ERROR
     assert capsys.readouterr().err == "ERROR: the body is too large\n"
+
+
+def test_study_files_relative_absolute_hash_and_unknown(
+    tmp_path: Path,
+    service: FakeService,
+    cli: RunCli,
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    cpi = data / "cpi.csv"
+    cpi.write_bytes(b"date,value\n2020-01-01,1\n")
+    absolute = tmp_path / "absolute.csv"
+    absolute.write_bytes(b"absolute")
+    study = tmp_path / "own.yaml"
+    study.write_text(
+        "dataset:\n"
+        "  files:\n"
+        "    cpi: data/cpi.csv\n"
+        "    equity: " + str(absolute) + "\n"
+        "    bonds: " + ("a" * 64) + "\n"
+        "    unknown: unknown.csv\n"
+        "    count: 3\n",
+        encoding="utf-8",
+    )
+    service.answer("POST", "/definitions", definition_answer())
+
+    assert cli("validate", study) == ExitCode.SUCCESS
+
+    uploads = [request for request in service.requests if request.path == "/files"]
+    assert len(uploads) == 2
+    assert all(request.headers["Content-Type"] == "text/csv" for request in uploads)
+    definition = next(request for request in service.requests if request.path == "/definitions")
+    sent_files = json.loads(definition.body)["study"]["dataset"]["files"]
+    assert sent_files["cpi"] == hashlib.sha256(cpi.read_bytes()).hexdigest()
+    assert sent_files["equity"] == hashlib.sha256(b"absolute").hexdigest()
+    assert sent_files["bonds"] == "a" * 64
+    assert sent_files["unknown"] == "unknown.csv"
+    assert sent_files["count"] == 3
+
+
+def test_study_file_sent_once(
+    tmp_path: Path,
+    service: FakeService,
+    cli: RunCli,
+) -> None:
+    cpi = tmp_path / "cpi.csv"
+    cpi.write_bytes(b"same")
+    study = tmp_path / "own.yaml"
+    study.write_text(
+        "dataset:\n"
+        "  files:\n"
+        "    cpi: cpi.csv\n"
+        "    equity: ./cpi.csv\n",
+        encoding="utf-8",
+    )
+    service.answer("POST", "/definitions", definition_answer())
+
+    assert cli("validate", study) == ExitCode.SUCCESS
+
+    uploads = [request for request in service.requests if request.path == "/files"]
+    assert len(uploads) == 1
+    definition = next(request for request in service.requests if request.path == "/definitions")
+    sent_files = json.loads(definition.body)["study"]["dataset"]["files"]
+    assert sent_files["cpi"] == sent_files["equity"] == hashlib.sha256(b"same").hexdigest()
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory", "unreadable"])
+def test_study_file_location_errors(
+    kind: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    service: FakeService,
+    cli: RunCli,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    study = tmp_path / "own.yaml"
+    if kind == "missing":
+        study.write_text("dataset:\n  files:\n    cpi: data/cpi.csv\n", encoding="utf-8")
+        expected = "dataset.files.cpi: file not found: data/cpi.csv"
+    elif kind == "directory":
+        (tmp_path / "data").mkdir()
+        study.write_text("dataset:\n  files:\n    cpi: data\n", encoding="utf-8")
+        expected = "dataset.files.cpi: is a directory: data"
+    else:
+        file = tmp_path / "bad.csv"
+        file.write_bytes(b"bad")
+        study.write_text("dataset:\n  files:\n    cpi: bad.csv\n", encoding="utf-8")
+
+        def unreadable(self: Path) -> bytes:
+            raise PermissionError("denied")
+
+        monkeypatch.setattr("fbf.cli.study_file.Path.read_bytes", unreadable)
+        expected = "dataset.files.cpi: unreadable file: bad.csv"
+
+    assert cli("validate", study) == ExitCode.VALIDATION_ERROR
+    assert service.requests == []
+    assert expected in capsys.readouterr().err
+
+
+def test_study_file_invalid_file_refusal(
+    tmp_path: Path,
+    service: FakeService,
+    cli: RunCli,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    file = tmp_path / "bad.csv"
+    file.write_bytes(b"bad")
+    study = tmp_path / "own.yaml"
+    study.write_text("dataset:\n  files:\n    cpi: bad.csv\n", encoding="utf-8")
+    service.refuse("POST", "/files", 400, "not a CSV file", "invalid_file")
+
+    assert cli("validate", study) == ExitCode.VALIDATION_ERROR
+    assert capsys.readouterr().err == (
+        "ERROR: dataset.files.cpi: bad.csv: not a CSV file\n"
+    )
+    assert [request.path for request in service.requests] == ["/files"]
+
+
+def test_study_without_dataset_files_sends_no_file(
+    tmp_path: Path,
+    service: FakeService,
+    cli: RunCli,
+) -> None:
+    study = tmp_path / "own.yaml"
+    study.write_text("dataset:\n  name: example\n", encoding="utf-8")
+    service.answer("POST", "/definitions", definition_answer())
+
+    assert cli("validate", study) == ExitCode.SUCCESS
+    assert "/files" not in [request.path for request in service.requests]

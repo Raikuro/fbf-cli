@@ -75,6 +75,18 @@ If the service is not at `http://127.0.0.1:8765`, edit `api.url` in
 
 More examples are in [examples/EXAMPLES.md](./examples/EXAMPLES.md).
 
+A study can replace whole series of the data of the service with its own CSV files, in `dataset.files`:
+`equity`, `bonds`, `cpi`, `cape`, and `ffr`. What it does not name comes from the current data. Paths are
+relative to the study file:
+
+```yaml
+dataset:
+  files:
+    equity: data_2017/equity.csv
+    bonds: data_2017/bonds.csv
+    cpi: data_2017/cpi.csv
+```
+
 ---
 
 ## Development

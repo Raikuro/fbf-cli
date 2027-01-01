@@ -215,14 +215,40 @@ class ApiClient:
         # The service is on this computer, where a proxy of the environment has no place.
         self._opener = build_opener(ProxyHandler({}))
 
-    def _request(self, method: str, path: str, json_text: str | None = None) -> Any:
-        return _when_free(lambda: self._request_once(method, path, json_text))
+    def _request(
+        self,
+        method: str,
+        path: str,
+        json_text: str | None = None,
+        *,
+        content: bytes | None = None,
+        content_type: str | None = None,
+    ) -> Any:
+        return _when_free(
+            lambda: self._request_once(
+                method, path, json_text, content=content, content_type=content_type
+            )
+        )
 
     def _request_once(
-        self, method: str, path: str, json_text: str | None, timeout: float | None = None
+        self,
+        method: str,
+        path: str,
+        json_text: str | None,
+        timeout: float | None = None,
+        *,
+        content: bytes | None = None,
+        content_type: str | None = None,
     ) -> Any:
         try:
-            with self._open(method, path, json_text, timeout) as response:
+            with self._open(
+                method,
+                path,
+                json_text,
+                timeout,
+                content=content,
+                content_type=content_type,
+            ) as response:
                 status = response.status
                 raw = response.read()
         except (HTTPException, OSError) as error:  # the request was already sent
@@ -235,15 +261,26 @@ class ApiClient:
             raise _does_not_look_like_the_service(self._base_url, status) from error
 
     def _open(
-        self, method: str, path: str, json_text: str | None = None,
+        self,
+        method: str,
+        path: str,
+        json_text: str | None = None,
         timeout: float | None = None,
+        *,
+        content: bytes | None = None,
+        content_type: str | None = None,
     ) -> HTTPResponse:
         """Send a request, and return the answer before its body is read."""
         url = self._base_url
-        body = None if json_text is None else json_text.encode()
+        body = content if content is not None else (
+            None if json_text is None else json_text.encode()
+        )
         request = Request(url + path, data=body, method=method)
         if body is not None:
-            request.add_header("Content-Type", "application/json")
+            request.add_header(
+                "Content-Type",
+                content_type if content_type is not None else "application/json",
+            )
         try:
             response = self._opener.open(request, timeout=timeout or _TIMEOUT_SECONDS)
         except HTTPError as error:
@@ -292,6 +329,18 @@ class ApiClient:
         """Read a study, and return its definition and what the service understood of it."""
         body = {"study": study, "initial_wealth": initial_wealth, "search_rates": search_rates}
         return cast(DefinitionAnswer, self._request("POST", "/definitions", json.dumps(body)))
+
+    def send_file(self, content: bytes) -> str:
+        """Send CSV bytes to the service and return their SHA-256 hash."""
+        answer = self._request(
+            "POST", "/files", content=content, content_type="text/csv"
+        )
+        if not isinstance(answer, dict):
+            raise _does_not_look_like_the_service(self._base_url, 200)
+        sha256 = answer.get("sha256")
+        if not isinstance(sha256, str):
+            raise _does_not_look_like_the_service(self._base_url, 200)
+        return sha256
 
     def create_run(self, definition: str) -> RunAnswer:
         return cast(RunAnswer, self._request("POST", "/runs", definition))

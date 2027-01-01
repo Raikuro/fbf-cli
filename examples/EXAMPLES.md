@@ -13,6 +13,16 @@ The CLI sends them to `fbf-api`, which must be running and has the data: see its
 | [`optimize_swr.yaml`](studies/optimize_swr.yaml) | the search for the safe withdrawal rate |
 | [`ern_grid.yaml`](studies/ern_grid.yaml) | the full ERN grid, more than 300,000 simulations |
 
+A study can read its own data instead of the current one. Paths are relative to the study file:
+
+```yaml
+dataset:
+  files:
+    equity: data_2017/equity.csv
+    bonds: data_2017/bonds.csv
+    cpi: data_2017/cpi.csv
+```
+
 ## Commands
 
 `run` and `optimize` print the UUID of the run, which the other commands need.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from email.message import Message
@@ -66,6 +67,24 @@ class _Handler(BaseHTTPRequestHandler):
         if route == ("GET", "/health") and route not in self.server.answers:
             # Many commands also ask this, so it is not one of the requests of a test.
             status, answer = 200, {"supervisor_running": self.server.supervisor_running}
+        elif route == ("POST", "/files") and route not in self.server.answers:
+            self.server.requests.append(
+                ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body, self.path)
+            )
+            status, answer = 200, {"sha256": hashlib.sha256(body).hexdigest()}
+        elif route == ("POST", "/estimates") and route not in self.server.answers:
+            self.server.requests.append(
+                ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body, self.path)
+            )
+            status, answer = 200, {
+                "study_name": "Test study",
+                "simulations": 1,
+                "run_bytes": 1,
+                "batch_units": 1,
+                "batch_bytes": 1,
+                "batches": 1,
+                "workers": 1,
+            }
         else:
             self.server.requests.append(
                 ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body, self.path)

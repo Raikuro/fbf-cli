@@ -15,7 +15,7 @@ from fbf.cli.api_client import (
 )
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
 from fbf.cli.error_handling import CommandError, ExitCode
-from fbf.cli.study_file import initial_capital, read_study
+from fbf.cli.study_file import initial_capital, read_study, send_study_files
 
 
 def add_study_arguments(parser: argparse.ArgumentParser) -> None:
@@ -33,6 +33,7 @@ def define_study(
 ) -> DefinitionAnswer:
     """Send the study of the arguments to the service, which reads it."""
     study = read_study(args.study_file)
+    send_study_files(study, args.study_file, client.send_file)
     capital = initial_capital(args.initial_capital)
     try:
         return client.define(study, capital, search_rates=search_rates)
