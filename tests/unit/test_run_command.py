@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+import json
 from pathlib import Path
 
 import pytest
-from fbf.core import StudyConfiguration, StudyDefinition
-from fbf.core.domain import Currency, Money
+import yaml
 
 from fbf.cli.error_handling import ExitCode
-from fbf.cli.study_file import load_yaml
 from tests.conftest import RunCli
-from tests.support import UUID, FakeService, run_answer
+from tests.support import UUID, FakeService, definition_answer, run_answer
 
 STUDIES = sorted((Path(__file__).resolve().parents[2] / "examples" / "studies").glob("*.yaml"))
 
@@ -21,16 +19,22 @@ STUDIES = sorted((Path(__file__).resolve().parents[2] / "examples" / "studies").
 def test_sends_the_definition_and_prints_the_run(
     study: Path, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    service.answer("POST", "/definitions", definition_answer())
     service.answer("POST", "/runs", run_answer(), 202)
 
     assert cli("run", study, "--initial-capital", "2500000.5") == ExitCode.SUCCESS
 
-    (request,) = service.requests
-    assert request.headers["Content-Type"] == "application/json"
-    assert StudyDefinition.from_text(request.body.decode()) == StudyDefinition(
-        StudyConfiguration.from_mapping(load_yaml(study)),
-        Money(Decimal("2500000.5"), Currency.EUR),
-    )
+    read, sent = service.requests
+    assert read.headers["Content-Type"] == "application/json"
+    assert json.loads(read.body) == {
+        "study": yaml.safe_load(study.read_text(encoding="utf-8")),
+        "initial_wealth": "2500000.5",
+        "search_rates": False,
+    }
+    # The definition goes to the run as the service wrote it.
+    assert sent.path == "/runs"
+    assert sent.headers["Content-Type"] == "application/json"
+    assert sent.body == definition_answer()["definition"].encode()
     assert capsys.readouterr().out.splitlines() == [
         f"Run:            {UUID}",
         "Study:          Test study",
@@ -45,7 +49,7 @@ def test_sends_the_definition_and_prints_the_run(
 
 @pytest.mark.parametrize(
     "kind",
-    ["missing", "directory", "yaml", "list", "no_cohorts", "utf8"],
+    ["missing", "directory", "yaml", "list", "set", "utf8"],
 )
 def test_study_file_errors_do_not_send(
     kind: str,
@@ -65,15 +69,9 @@ def test_study_file_errors_do_not_send(
     elif kind == "list":
         path = tmp_path / "list.yaml"
         path.write_text("- one\n- two\n", encoding="utf-8")
-    elif kind == "no_cohorts":
-        path = tmp_path / "no-cohorts.yaml"
-        path.write_text(
-            "metadata:\n  name: Missing cohorts\n"
-            "allocation_policy:\n"
-            "  type: ConstantAllocationPolicy\n"
-            "  equity_allocation: [0.75]\n",
-            encoding="utf-8",
-        )
+    elif kind == "set":
+        path = tmp_path / "set.yaml"
+        path.write_text("loans: !!set {a: null}\n", encoding="utf-8")
     else:
         path = tmp_path / "not-utf8.yaml"
         path.write_bytes(b"metadata:\n  name: \xff\n")
@@ -113,8 +111,31 @@ def test_service_refuses_study(
     cli: RunCli,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    service.answer("POST", "/definitions", definition_answer())
     service.refuse("POST", "/runs", 422, "the study cannot run")
 
     assert cli("run", "examples/studies/basic_minimal.yaml") == ExitCode.VALIDATION_ERROR
-    assert len(service.requests) == 1
+    assert len(service.requests) == 2
     assert "the study cannot run" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["run", "validate", "optimize"])
+def test_a_study_that_the_service_cannot_read_is_invalid(
+    command: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    message = "cohorts must be a mapping"
+    service.refuse("POST", "/definitions", 400, message, "invalid_definition")
+    study = "examples/studies/basic_minimal.yaml"
+
+    assert cli(command, study) == ExitCode.VALIDATION_ERROR
+    assert capsys.readouterr().err == f"ERROR: Invalid study in {study}: {message}\n"
+    assert [request.path for request in service.requests] == ["/definitions"]
+
+
+def test_a_refusal_that_is_not_of_the_study_keeps_its_words(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service.refuse("POST", "/definitions", 413, "the body is too large", "payload_too_large")
+
+    assert cli("run", "examples/studies/basic_minimal.yaml") == ExitCode.VALIDATION_ERROR
+    assert capsys.readouterr().err == "ERROR: the body is too large\n"

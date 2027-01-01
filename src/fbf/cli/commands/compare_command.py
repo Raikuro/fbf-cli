@@ -6,16 +6,6 @@ import argparse
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from fbf.core.optimization import (
-    EvaluationResult,
-    MetricAggregation,
-    MetricDefinition,
-    MetricDirection,
-    RankingRule,
-    StrategyComparator,
-    StrategyComparisonReport,
-)
-
 from fbf.cli.api_client import ApiClient, ConfigurationAnswer, OutcomeAnswer, api_client
 from fbf.cli.commands.base import (
     BaseCommand,
@@ -30,16 +20,14 @@ from fbf.cli.commands.base import (
 from fbf.cli.error_handling import CommandError, ExitCode
 
 _METRICS = {
-    "Success rate": MetricDefinition("success_rate", MetricDirection.MAXIMIZE),
-    "Mean final wealth": MetricDefinition("final_wealth", MetricDirection.MAXIMIZE),
-    "Worst drawdown": MetricDefinition(
-        "worst_drawdown", MetricDirection.MINIMIZE, MetricAggregation.WORST
-    ),
-    "Mean max drawdown": MetricDefinition(
-        "mean_max_drawdown", MetricDirection.MINIMIZE, MetricAggregation.MEAN
-    ),
+    "Success rate": "success_rate",
+    "Mean final wealth": "final_wealth",
+    "Worst drawdown": "worst_drawdown",
+    "Mean max drawdown": "mean_max_drawdown",
 }
-_RANKING = RankingRule(primary_metric="success_rate", tie_breakers=["final_wealth"])
+
+type _Figures = dict[str, Decimal | None]  # of one strategy, by metric
+type _Groups = dict[str, dict[str, _Figures]]  # of each strategy of a ranking, by group
 
 
 def _filter(text: str) -> tuple[str, str]:
@@ -64,45 +52,50 @@ def _decimal(value: str | float | None) -> Decimal | None:
     return None if value is None else Decimal(str(value))
 
 
-def _configuration_evaluation(label: str, item: ConfigurationAnswer) -> EvaluationResult:
+def _configuration_figures(item: ConfigurationAnswer) -> _Figures:
     """Return the figures of all the simulations, which the service has already calculated."""
-    return EvaluationResult(
-        label=label,
-        metrics={
-            "success_rate": Decimal(item["successes"]) / Decimal(item["simulations"]),
-            "final_wealth": _decimal(item["mean_final_wealth"]),
-            "worst_drawdown": _decimal(item["worst_drawdown"]),
-            "mean_max_drawdown": _decimal(item["mean_max_drawdown"]),
-        },
-        provenance={},
-    )
+    return {
+        "success_rate": Decimal(item["successes"]) / Decimal(item["simulations"]),
+        "final_wealth": _decimal(item["mean_final_wealth"]),
+        "worst_drawdown": _decimal(item["worst_drawdown"]),
+        "mean_max_drawdown": _decimal(item["mean_max_drawdown"]),
+    }
 
 
-def _simulation_evaluations(
+def _cohort_figures(
     client: ApiClient, uuid: UUID, labels: dict[int, str], *, whole_run: bool
-) -> dict[str, list[EvaluationResult]]:
-    """Read the simulations of the chosen configurations."""
-    evaluations: dict[str, list[EvaluationResult]] = {label: [] for label in labels.values()}
+) -> _Groups:
+    """Read the simulations of the chosen configurations, and group them by cohort."""
+    simulations: dict[str, list[OutcomeAnswer]] = {label: [] for label in labels.values()}
     for index in [None] if whole_run else labels:
         for page in client.outcomes(uuid, index):
             for outcome in page["outcomes"]:
-                label = labels[outcome["configuration_index"]]
-                evaluations[label].append(_evaluation(label, outcome))
-    return evaluations
+                simulations[labels[outcome["configuration_index"]]].append(outcome)
+    groups: _Groups = {}
+    for label, outcomes in simulations.items():
+        for outcome in outcomes:
+            drawdown = _decimal(outcome["max_drawdown"])
+            groups.setdefault(outcome["cohort_date"], {})[label] = {
+                "success_rate": Decimal(outcome["success"]),
+                "final_wealth": Decimal(outcome["final_wealth"]),
+                "worst_drawdown": drawdown,
+                "mean_max_drawdown": drawdown,
+            }
+    return groups
 
 
-def _evaluation(label: str, outcome: OutcomeAnswer) -> EvaluationResult:
-    drawdown = _decimal(outcome["max_drawdown"])
-    return EvaluationResult(
-        label=label,
-        metrics={
-            "success_rate": Decimal(outcome["success"]),
-            "final_wealth": Decimal(outcome["final_wealth"]),
-            "worst_drawdown": drawdown,
-            "mean_max_drawdown": drawdown,
-        },
-        provenance={"cohort": [outcome["cohort_date"]]},
-    )
+def _ranked(figures: dict[str, _Figures]) -> list[str]:
+    """Order strategies by success rate, then final wealth, both highest first, then name."""
+
+    def key(label: str) -> tuple[tuple[bool, Decimal], tuple[bool, Decimal], str]:
+        # A figure that is not known goes after every known one.
+        success, wealth = (
+            (value is None, Decimal(0) if value is None else -value)
+            for value in (figures[label]["success_rate"], figures[label]["final_wealth"])
+        )
+        return success, wealth, label
+
+    return sorted(figures, key=key)
 
 
 def _format_metric(name: str, value: Decimal | None, currency: str) -> str:
@@ -113,10 +106,8 @@ def _format_metric(name: str, value: Decimal | None, currency: str) -> str:
     return f"{value if name == 'success_rate' else -abs(value):.2%}"
 
 
-def _print_report(
-    report: StrategyComparisonReport, currency: str, *, diagnostics: bool
-) -> None:
-    for group, labels in report.ranking.items():
+def _print_report(groups: _Groups, currency: str, *, diagnostics: bool) -> None:
+    for group, figures in groups.items():
         print(f"\nGroup: {group}")
         print_table(
             ("Rank", "Strategy", *_METRICS),
@@ -125,23 +116,21 @@ def _print_report(
                     str(rank),
                     label,
                     *(
-                        _format_metric(
-                            metric.name,
-                            report.aggregated_metrics[group][label].get(metric.name),
-                            currency,
-                        )
+                        _format_metric(metric, figures[label][metric], currency)
                         for metric in _METRICS.values()
                     ),
                 )
-                for rank, label in enumerate(labels, start=1)
+                for rank, label in enumerate(_ranked(figures), start=1)
             ],
         )
     if not diagnostics:
         return
     print("\nDiagnostics:")
-    for group in report.ranking:
-        for name, value in report.diagnostics.get(group, {}).items():
-            print(f"  {name}: {value}")
+    for figures in groups.values():
+        for label, values in figures.items():
+            for metric, value in values.items():
+                if value is not None:  # one simulation gave it
+                    print(f"  {label}:{metric}:count: 1")
 
 
 class CompareCommand(BaseCommand):
@@ -191,16 +180,12 @@ class CompareCommand(BaseCommand):
         by_cohort = args.group_by == "cohort"
         if by_cohort:
             labels = {item["configuration_index"]: label for label, item in chosen.items()}
-            evaluations = _simulation_evaluations(
-                client, args.uuid, labels, whole_run=not args.filters
-            )
+            groups = _cohort_figures(client, args.uuid, labels, whole_run=not args.filters)
         else:
-            evaluations = {
-                label: [_configuration_evaluation(label, item)] for label, item in chosen.items()
+            groups = {
+                "global": {label: _configuration_figures(item) for label, item in chosen.items()}
             }
 
-        comparator = StrategyComparator(metrics=list(_METRICS.values()), ranking_rule=_RANKING)
-        report = comparator.compare(evaluations, group_by=args.group_by)
         print_fields(
             {
                 "Run": run["uuid"],
@@ -213,6 +198,6 @@ class CompareCommand(BaseCommand):
                 "Group by": args.group_by,
             }
         )
-        # Each calculated figure is one value, so its count says nothing.
-        _print_report(report, results["configurations"][0]["currency"], diagnostics=by_cohort)
+        # The figures of a global ranking come calculated, so there is nothing to count.
+        _print_report(groups, results["configurations"][0]["currency"], diagnostics=by_cohort)
         return ExitCode.SUCCESS

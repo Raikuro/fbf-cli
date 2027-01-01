@@ -12,7 +12,7 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 |----------|-------|
 | Package name | `fbf-cli` |
 | Root namespace | `fbf.cli` |
-| Runtime dependencies | `fbf-core`, `pyyaml>=6.0` |
+| Runtime dependencies | `pyyaml>=6.0` |
 | Python requirement | ≥ 3.13 |
 | Console entry points | `fbf`, `sim-retire` |
 
@@ -20,38 +20,16 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 
 ## Absolute Rules
 
-1. **Never import Core internals (Tier 3).** CLI production code may only import:
-   - `fbf.core` (Tier 1 root facade)
-   - `fbf.core.domain`, `fbf.core.domain.model`, `fbf.core.domain.policies` (Tier 2)
-   - `fbf.core.study`, `fbf.core.optimization`, `fbf.core.research` (Tier 2)
-   - **Forbidden:** `fbf.core.execution` and `fbf.core.persistence`, because `fbf-api` runs and stores
-     studies (D009), and all Tier 3 paths.
-2. **Never copy or re-implement Core business logic** in CLI.
-   If the CLI needs a calculation, it belongs in `fbf-core`.
-3. **The CLI reads the YAML, and Core checks the study.** Core receives a mapping
-   (`StudyConfiguration.from_mapping`) and never the text of a file.
+1. **Never import Core** (`fbf.core`), in the code or in the tests. The CLI is a client of
+   `fbf-api`, which reads, checks, runs, and stores studies (D009). It does not depend on `fbf-core`.
+2. **No study or financial logic in the CLI.** It does not interpret a study. If it needs a
+   calculation or a figure, it belongs in `fbf-core`, and `fbf-api` gives it.
+3. **The CLI reads the YAML, and the service checks the study.** The service receives the content as
+   JSON (`POST /definitions`) and never the text of a file.
 4. **No legacy imports** (`engine.*`, `research.*`, `infrastructure.*`, old `cli.*`) may appear
    in any production source file.
 5. **Core must not import CLI.** Never reference `fbf.cli` from within `fbf-core`.
 6. **`monkeypatch.setattr` in tests must use fully qualified `fbf.cli.*` paths**, never bare `cli.*`.
-7. **Validate against the installed `fbf-core` wheel**, not a local source checkout, when running
-   clean-environment CI gates.
-
----
-
-## Core API Access Reference
-
-| What you need | How to import |
-|---------------|--------------|
-| Study configuration | `from fbf.core import StudyConfiguration, StudyDefinition` |
-| Compare strategies | `from fbf.core.optimization import StrategyComparator` |
-| Domain types | `from fbf.core.domain import Money, Currency` |
-| Study internals | **Forbidden**: use the `fbf.core.study` facade |
-
-### Test-level Tier-3 access
-
-CLI **tests** use only the modules above and Tier 1. An exception needs a justified entry in
-`_ALLOWED_TEST_TIER3_MODULES` of `tests/contract/test_cli_boundaries.py`, which is empty.
 
 ---
 
@@ -105,7 +83,7 @@ document the task needs. This file wins where they differ. Read
   consumer against it.
 * The version is in `pyproject.toml` and in the package's `__version__`; change
   both together.
-* Consumers test against the primary Core checkout by default. To test against
+* The real-service tests use the primary Core checkout by default. To test against
   a Core worktree, set `FBF_CORE_SRC=../fbf-core_wt_<task>/src`.
 
 ### Language
@@ -140,22 +118,13 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
   `tests/support.py`
 * A real service: `tests/integration/test_real_service.py`. It starts `fbf-api` and an empty
   PostgreSQL in Docker from the installed checkout `../fbf-api`, or the one in `FBF_API_DIR`, and
-  is skipped without it. CI does not have it.
+  reads the data of `../fbf-core`. It is skipped without them. CI does not have them.
 * Boundary contract tests: `tests/contract/`
 
 ### Heavyweight ERN tests
 
 The ERN replication and full-grid tests live in `fbf-core/tests/functional/`. Do not add heavyweight workloads here.
 See "Heavyweight ERN Workloads" in `fbf-core/AGENTS.md`.
-
----
-
-## Internal Core Dependency
-
-Core, CLI, and UI are developed together and have not been published, so the CLI declares
-`fbf-core` without a version pin and development uses an editable Core checkout
-([installation](README.md#installation)). Breaking changes are coordinated across the
-repositories: run the full CLI test suite against the local Core before a release.
 
 ---
 

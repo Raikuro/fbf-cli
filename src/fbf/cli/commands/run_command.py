@@ -6,10 +6,16 @@ import argparse
 from collections.abc import Iterable
 from contextlib import suppress
 
-from fbf.cli.api_client import ApiClient, RunAnswer, ServiceError, api_client
+from fbf.cli.api_client import (
+    ApiClient,
+    DefinitionAnswer,
+    RunAnswer,
+    ServiceError,
+    api_client,
+)
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.error_handling import ExitCode
-from fbf.cli.study_file import definition_text, read_study
+from fbf.cli.error_handling import CommandError, ExitCode
+from fbf.cli.study_file import initial_capital, read_study
 
 
 def add_study_arguments(parser: argparse.ArgumentParser) -> None:
@@ -20,6 +26,22 @@ def add_study_arguments(parser: argparse.ArgumentParser) -> None:
         default="1000000",
         help="Starting portfolio value in EUR (default: 1000000)",
     )
+
+
+def define_study(
+    client: ApiClient, args: argparse.Namespace, *, search_rates: bool = False
+) -> DefinitionAnswer:
+    """Send the study of the arguments to the service, which reads it."""
+    study = read_study(args.study_file)
+    capital = initial_capital(args.initial_capital)
+    try:
+        return client.define(study, capital, search_rates=search_rates)
+    except ServiceError as error:
+        if error.code != "invalid_definition":
+            raise
+        raise CommandError(
+            f"Invalid study in {args.study_file}: {error}", ExitCode.VALIDATION_ERROR
+        ) from error
 
 
 def print_run(run: RunAnswer) -> None:
@@ -55,9 +77,8 @@ class RunCommand(BaseCommand):
         add_study_arguments(parser)
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
-        text = definition_text(read_study(args.study_file), args.initial_capital)
         client = api_client(context)
-        run = client.create_run(text)
+        run = client.create_run(define_study(client, args)["definition"])
         print_run(run)
         print(f"Follow it with: fbf status {run['uuid']}")
         warn_without_supervisor(client, [run])

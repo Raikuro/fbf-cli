@@ -3,8 +3,9 @@
 Command-line interface of the FIRE Backtesting Framework (FBF).
 
 `fbf-cli` is a client of `fbf-api`, the service that runs the studies in the background
-and stores their results. It reads YAML studies with `fbf-core`, sends them to the
-service, and prints or exports what the service answers. It does not run studies itself.
+and stores their results. It reads YAML studies, sends their content to the service, and
+prints or exports what the service answers. It does not interpret or run studies itself, and
+does not need `fbf-core`.
 
 ---
 
@@ -34,16 +35,14 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 | Needs | For |
 |---|---|
 | Python 3.13 or later | |
-| `fbf-core`, which installs NumPy and Numba | Checking studies, writing their definition, and ranking strategies |
 | PyYAML | Reading the studies |
 | A running [`fbf-api`](../fbf-api/README.md) | Every command that uses the service |
 
-The packages are not published yet, so install both from sibling checkouts:
+The package is not published yet, so install it from a checkout:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate      # fish: source .venv/bin/activate.fish
-pip install -e ../fbf-core
 pip install -e .
 ```
 
@@ -105,7 +104,7 @@ fbf-cli/
 │           ├── main.py              # entry point and argument dispatch
 │           ├── settings.py          # load fbf-cli.toml
 │           ├── api_client.py        # HTTP client of fbf-api
-│           ├── study_file.py        # YAML studies to the definitions that are sent
+│           ├── study_file.py        # YAML studies to the JSON that is sent
 │           ├── error_handling.py    # exit codes and the errors that end a command
 │           ├── py.typed             # PEP 561 marker
 │           └── commands/            # one module for each command, or small group
@@ -128,7 +127,7 @@ fbf-cli/
 
 ## Architecture
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md): the boundary with Core, exit codes, and settings.
+See [ARCHITECTURE.md](./ARCHITECTURE.md): the boundary with the service, exit codes, and settings.
 
 ---
 

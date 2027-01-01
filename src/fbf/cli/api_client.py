@@ -36,6 +36,14 @@ To start it, in the checkout of fbf-api:
 If it has another address, set api.url in fbf-cli.toml."""
 
 
+class DefinitionAnswer(TypedDict):
+    definition: str
+    definition_hash: str
+    study_name: str
+    configurations: int
+    study: dict[str, Any]
+
+
 class EstimateAnswer(TypedDict):
     study_name: str
     simulations: int
@@ -158,6 +166,8 @@ class TrajectoriesAnswer(TypedDict):
 class ServiceError(CommandError):
     """The service did not answer, or refused the request."""
 
+    code = ""  # of the error that the service answered
+
 
 class _NotFound(ServiceError):
     """The service does not have what the request names."""
@@ -172,9 +182,16 @@ def _does_not_look_like_the_service(url: str, status: int) -> ServiceError:
 def _refusal(url: str, status: int, raw: bytes) -> ServiceError:
     """Return the error for an answer that is not 2xx."""
     try:
-        message = str(json.loads(raw)["error"]["message"])
+        answer = json.loads(raw)["error"]
+        message, code = str(answer["message"]), str(answer["code"])
     except (ValueError, LookupError, TypeError):
         return _does_not_look_like_the_service(url, status)
+    error = _error(status, message)
+    error.code = code
+    return error
+
+
+def _error(status: int, message: str) -> ServiceError:
     if status == 404:
         return _NotFound(message, ExitCode.ERROR)
     if status in (400, 413, 422):
@@ -198,14 +215,14 @@ class ApiClient:
         # The service is on this computer, where a proxy of the environment has no place.
         self._opener = build_opener(ProxyHandler({}))
 
-    def _request(self, method: str, path: str, definition_text: str | None = None) -> Any:
-        return _when_free(lambda: self._request_once(method, path, definition_text))
+    def _request(self, method: str, path: str, json_text: str | None = None) -> Any:
+        return _when_free(lambda: self._request_once(method, path, json_text))
 
     def _request_once(
-        self, method: str, path: str, definition_text: str | None, timeout: float | None = None
+        self, method: str, path: str, json_text: str | None, timeout: float | None = None
     ) -> Any:
         try:
-            with self._open(method, path, definition_text, timeout) as response:
+            with self._open(method, path, json_text, timeout) as response:
                 status = response.status
                 raw = response.read()
         except (HTTPException, OSError) as error:  # the request was already sent
@@ -218,12 +235,12 @@ class ApiClient:
             raise _does_not_look_like_the_service(self._base_url, status) from error
 
     def _open(
-        self, method: str, path: str, definition_text: str | None = None,
+        self, method: str, path: str, json_text: str | None = None,
         timeout: float | None = None,
     ) -> HTTPResponse:
         """Send a request, and return the answer before its body is read."""
         url = self._base_url
-        body = None if definition_text is None else definition_text.encode()
+        body = None if json_text is None else json_text.encode()
         request = Request(url + path, data=body, method=method)
         if body is not None:
             request.add_header("Content-Type", "application/json")
@@ -269,11 +286,18 @@ class ApiClient:
         answer = self._request_once("GET", "/health", None, _HINT_TIMEOUT_SECONDS)
         return isinstance(answer, dict) and answer.get("supervisor_running") is False
 
-    def create_run(self, definition_text: str) -> RunAnswer:
-        return cast(RunAnswer, self._request("POST", "/runs", definition_text))
+    def define(
+        self, study: dict[str, Any], initial_wealth: str, *, search_rates: bool = False
+    ) -> DefinitionAnswer:
+        """Read a study, and return its definition and what the service understood of it."""
+        body = {"study": study, "initial_wealth": initial_wealth, "search_rates": search_rates}
+        return cast(DefinitionAnswer, self._request("POST", "/definitions", json.dumps(body)))
 
-    def estimate(self, definition_text: str) -> EstimateAnswer:
-        return cast(EstimateAnswer, self._request("POST", "/estimates", definition_text))
+    def create_run(self, definition: str) -> RunAnswer:
+        return cast(RunAnswer, self._request("POST", "/runs", definition))
+
+    def estimate(self, definition: str) -> EstimateAnswer:
+        return cast(EstimateAnswer, self._request("POST", "/estimates", definition))
 
     def run(self, uuid: UUID) -> RunAnswer:
         return cast(RunAnswer, self._request("GET", f"/runs/{uuid}"))

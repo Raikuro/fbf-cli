@@ -1,41 +1,21 @@
 """Architectural boundary contract tests for fbf-cli.
 
-Regression protection for the Phase 2 repository-independence audit
-(closure item 2.9): production code may only use the approved Core package
-boundary (Tier 1 / Tier 2); test code may additionally use an explicit,
-documented allow-list of Core Tier-3 internals (never in production); and no
+The CLI is a client of fbf-api: neither its code nor its tests import Core, and no
 machine-specific or sibling-repository path may be assumed anywhere.
 """
 
 import ast
 import os
+import tomllib
 from pathlib import Path
+
+import pytest
 
 import fbf.cli
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SRC_DIR = _REPO_ROOT / "src"
 _TESTS_DIR = _REPO_ROOT / "tests"
-
-# Tier 1 / Tier 2 Core modules (the approved production boundary, per
-# fbf-core AGENTS.md "Public API Tiers").
-_TIER12_CORE_MODULES = {
-    "fbf.core",
-    "fbf.core.domain",
-    "fbf.core.domain.model",
-    "fbf.core.domain.policies",
-    "fbf.core.study",
-    "fbf.core.optimization",
-    "fbf.core.research",
-}
-
-# Documented, intentional test-level use of Core Tier-3 internals.
-#
-# Constraint: these modules may be imported by CLI *tests* only. They are
-# never used by CLI production code (enforced by
-# test_cli_only_imports_public_core_api).  Each entry is a deliberate test
-# fixture/contract dependency, not an accidental boundary breach.
-_ALLOWED_TEST_TIER3_MODULES: set[str] = set()
 
 
 def _iter_py_files(root: Path) -> list[Path]:
@@ -48,43 +28,23 @@ def _core_imports(path: Path) -> set[str]:
     mods: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            mods.update(a.name for a in node.names if a.name.startswith("fbf.core"))
-        elif isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(
-            "fbf.core"
-        ):
-            mods.add(node.module)
-    return mods
+            mods.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            # Also ``from fbf import core``.
+            mods.update(f"{node.module}.{a.name}" for a in node.names)
+    return {mod for mod in mods if mod == "fbf.core" or mod.startswith("fbf.core.")}
 
 
-def test_cli_only_imports_public_core_api() -> None:
-    """Asserts that fbf-cli NEVER imports internal private Core modules."""
-    for p in _iter_py_files(_SRC_DIR):
-        for mod in _core_imports(p):
-            assert mod in _TIER12_CORE_MODULES, (
-                f"CLI production code imports non-public Core detail in {p}: {mod}. "
-                f"Only Tier 1 / Tier 2 Core modules are allowed (see fbf-core AGENTS.md)."
-            )
+@pytest.mark.parametrize("root", [_SRC_DIR, _TESTS_DIR], ids=["package", "tests"])
+def test_core_is_not_imported(root: Path) -> None:
+    paths = _iter_py_files(root)
+    assert paths
+    assert {str(path): mods for path in paths if (mods := _core_imports(path))} == {}
 
 
-def test_cli_tests_use_only_approved_core_boundary() -> None:
-    """Test-level Core imports must be Tier 1/2 or explicitly documented Tier-3.
-
-    Phase 2 identified that CLI tests imported Core Tier-3 internals.  This is
-    acceptable for tests only if it is explicit and constrained: every test
-    import must resolve to a Tier 1/2 module or to the documented allow-list
-    ``_ALLOWED_TEST_TIER3_MODULES`` above.  Anything else fails here.
-    """
-    for p in _iter_py_files(_TESTS_DIR):
-        for mod in _core_imports(p):
-            if mod in _TIER12_CORE_MODULES:
-                continue
-            assert mod in _ALLOWED_TEST_TIER3_MODULES, (
-                f"CLI test file {p} imports Core module {mod!r} that is neither "
-                f"Tier 1/2 nor in the documented test-level Tier-3 allow-list. "
-                f"Add it to _ALLOWED_TEST_TIER3_MODULES only if the use is "
-                f"intentional and justified, or refactor the test to the public "
-                f"Core boundary."
-            )
+def test_core_is_not_a_dependency() -> None:
+    project = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert not [item for item in project["project"]["dependencies"] if "fbf-core" in item]
 
 
 def test_cli_has_no_machine_specific_or_sibling_paths() -> None:

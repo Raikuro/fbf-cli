@@ -22,7 +22,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "fbf-core",
     "pyyaml>=6.0",
 ]
 
