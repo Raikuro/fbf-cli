@@ -34,7 +34,7 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 
 | Needs | For |
 |---|---|
-| Python 3.13 or later | |
+| Python 3.14 or later | |
 | PyYAML | Reading the studies |
 | A running [`fbf-api`](https://github.com/Raikuro/fbf-core/tree/main/api#readme) | Every command that uses the service |
 

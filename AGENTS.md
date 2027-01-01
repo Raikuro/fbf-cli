@@ -13,7 +13,7 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 | Package name | `fbf-cli` |
 | Root namespace | `fbf.cli` |
 | Runtime dependencies | `pyyaml>=6.0` |
-| Python requirement | ≥ 3.13 |
+| Python requirement | ≥ 3.14 |
 | Console entry points | `fbf`, `sim-retire` |
 
 ---

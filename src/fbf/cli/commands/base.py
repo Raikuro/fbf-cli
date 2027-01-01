@@ -55,7 +55,7 @@ def print_table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> None:
     table = [headers, *rows]
     widths = [max(map(len, column)) for column in zip(*table, strict=True)]
     for index, row in enumerate(table):
-        print(" │ ".join(map(str.ljust, row, widths)).rstrip())
+        print(" │ ".join(map(str.ljust, row, widths, strict=True)).rstrip())
         if index == 0:
             print("─┼─".join("─" * width for width in widths))
 

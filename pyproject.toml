@@ -7,7 +7,7 @@ name = "fbf-cli"
 version = "0.1.0.dev0"
 description = "Command-line interface and presentation frontend for the FIRE Backtesting Framework."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
@@ -17,7 +17,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
@@ -46,7 +45,7 @@ sim-retire = "fbf.cli.main:main"
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
 exclude = [".venv", "build", "dist"]
 
 [tool.ruff.lint]
@@ -70,7 +69,7 @@ python_functions = ["test_*"]
 addopts = ["-ra", "--strict-markers"]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
