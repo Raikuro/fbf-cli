@@ -31,8 +31,8 @@ Cite decisions by number. A new decision takes the next number, D011, with the h
 (subcommand dispatch, global options, help), simpler dependency management.
 All commands share a consistent interface through `BaseCommand.configure_parser()`.
 
-**Alternatives rejected:** `click` / `typer` — more features (nested
-subcommands, shell completion) but adds a runtime dependency.
+**Alternatives rejected:** `click` / `typer` — more features, such as
+shell completion, but they add a runtime dependency.
 
 ---
 

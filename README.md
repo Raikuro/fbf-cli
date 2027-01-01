@@ -2,9 +2,9 @@
 
 Command-line interface of the FIRE Backtesting Framework (FBF).
 
-`fbf-cli` is a client of `fbf-api`, the service that runs the studies in the background
-and stores their results. It reads YAML studies, sends their content to the service, and
-prints or exports what the service answers. It does not interpret or run studies itself, and
+`fbf-cli` is a client, over HTTP, of `fbf-api`, the service that runs the studies in the
+background and stores their results. It reads YAML studies, sends their content to the service,
+and prints or exports what the service answers. It does not interpret or run studies itself, and
 does not need `fbf-core`.
 
 ---
@@ -36,7 +36,7 @@ Both `fbf` and `sim-retire` are registered as console entry points.
 |---|---|
 | Python 3.13 or later | |
 | PyYAML | Reading the studies |
-| A running [`fbf-api`](../fbf-api/README.md) | Every command that uses the service |
+| A running [`fbf-api`](https://github.com/Raikuro/fbf-api#readme) | Every command that uses the service |
 
 The package is not published yet, so install it from a checkout:
 
@@ -50,7 +50,7 @@ pip install -e .
 
 ## Quick Start
 
-Start `fbf-api` first, as its [README](../fbf-api/README.md) explains. The service has the data.
+Start `fbf-api` first, as its [README](https://github.com/Raikuro/fbf-api#readme) explains. The service has the data.
 
 ```bash
 fbf validate examples/studies/multi_policy.yaml
@@ -67,7 +67,7 @@ fbf compare <uuid> --start "cape>20"
 fbf highest-rates <uuid> --start "cape<=20" --start "drawdown>0.1"
 ```
 
-[`fbf-api`](../fbf-api/README.md) gives the conditions. `compare --start` does not work with
+[`fbf-api`](https://github.com/Raikuro/fbf-api#readme) gives the conditions. `compare --start` does not work with
 `--group-by cohort`.
 
 If the service is not at `http://127.0.0.1:8765`, edit `api.url` in
@@ -86,7 +86,7 @@ pip install -e ".[dev]"
 tools/check.sh             # lint, type check, and full test suite
 ```
 
-Rules for contributors and agents are in [AGENTS.md](./AGENTS.md). The current state is in
+Rules for contributors are in [AGENTS.md](./AGENTS.md). The current state is in
 [HANDOFF.md](./HANDOFF.md), and open work is in
 [improvements/](./improvements/README.md).
 
@@ -109,7 +109,7 @@ fbf-cli/
 │           ├── py.typed             # PEP 561 marker
 │           └── commands/            # one module for each command, or small group
 ├── tests/
-│   ├── unit/                        # commands against a fake service over HTTP
+│   ├── unit/                        # tests of each module, with a fake service over HTTP
 │   ├── integration/                 # settings files, and a real fbf-api
 │   └── contract/                    # architectural boundary assertions
 ├── examples/
