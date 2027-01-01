@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
@@ -239,3 +240,55 @@ def test_refuses_a_run_that_is_not_completed(
     assert cli("compare", UUID) == ExitCode.ERROR
     assert "is not completed" in capsys.readouterr().err
     assert len(service.requests) == 1
+
+
+def test_a_start_chooses_the_cohorts(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answer_results(service)
+    service.answers[("GET", f"/runs/{UUID}/results")][0][1]["cohorts"] = 416
+    service.answer("GET", f"/runs/{UUID}", run_answer())
+
+    assert cli("compare", UUID, "--start", "cape>20", "--start", "drawdown <= 0.1") == (
+        ExitCode.SUCCESS
+    )
+
+    assert parse_qsl(urlsplit(service.requests[0].target).query) == [
+        ("start", "cape>20"),
+        ("start", "drawdown <= 0.1"),
+    ]
+    lines = capsys.readouterr().out.splitlines()
+    assert "Start:          cape>20 and drawdown <= 0.1" in lines
+    assert "Cohorts:        416" in lines
+
+
+@pytest.mark.usefixtures("run")
+def test_without_a_start_asks_and_prints_nothing_of_it(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli("compare", UUID) == ExitCode.SUCCESS
+
+    assert service.requests[0].target == f"/runs/{UUID}/results"
+    output = capsys.readouterr().out
+    assert "Start:" not in output
+    assert "Cohorts:" not in output
+
+
+def test_a_start_by_cohort_is_refused_without_a_request(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = cli("compare", UUID, "--group-by", "cohort", "--start", "cape>20")
+
+    assert code == ExitCode.VALIDATION_ERROR
+    assert "--start cannot be used with --group-by cohort" in capsys.readouterr().err
+    assert service.requests == []
+
+
+def test_a_start_that_the_service_refuses(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    message = "no cohort of the run matches cape>900"
+    service.refuse("GET", f"/runs/{UUID}/results", 422, message)
+
+    assert cli("compare", UUID, "--start", "cape>900") == ExitCode.VALIDATION_ERROR
+    assert message in capsys.readouterr().err

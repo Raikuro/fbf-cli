@@ -273,11 +273,11 @@ def test_highest_rates_path_and_query(service: FakeService) -> None:
     service.answer(
         "GET",
         f"/runs/{UUID}/highest-rates",
-        {"target": "0.95", "rates": []},
+        {"target": "0.95", "cohorts": 1, "rates": []},
     )
     client = ApiClient(service.url)
 
-    expected: HighestRatesAnswer = {"target": "0.95", "rates": []}
+    expected: HighestRatesAnswer = {"target": "0.95", "cohorts": 1, "rates": []}
     assert client.highest_rates(_RUN, Decimal("0.95")) == expected
     (request,) = service.requests
     assert request.path == f"/runs/{UUID}/highest-rates"

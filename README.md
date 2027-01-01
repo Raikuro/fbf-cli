@@ -60,6 +60,17 @@ fbf status <uuid>
 fbf compare <uuid>
 ```
 
+`compare` and `highest-rates` can take only the cohorts that start in one state of the market, with
+`--start`, which can be repeated. Quote the condition, because a shell reads `<` and `>` as redirections:
+
+```bash
+fbf compare <uuid> --start "cape>20"
+fbf highest-rates <uuid> --start "cape<=20" --start "drawdown>0.1"
+```
+
+[`fbf-api`](../fbf-api/README.md) gives the conditions. `compare --start` does not work with
+`--group-by cohort`.
+
 If the service is not at `http://127.0.0.1:8765`, edit `api.url` in
 [`fbf-cli.toml`](./fbf-cli.toml).
 
