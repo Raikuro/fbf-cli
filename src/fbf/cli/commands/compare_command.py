@@ -72,7 +72,7 @@ def _configuration_evaluation(label: str, item: ConfigurationAnswer) -> Evaluati
             "worst_drawdown": _decimal(item["worst_drawdown"]),
             "mean_max_drawdown": _decimal(item["mean_max_drawdown"]),
         },
-        provenance={"parameter_config": [label]},
+        provenance={},
     )
 
 
@@ -99,7 +99,7 @@ def _evaluation(label: str, outcome: OutcomeAnswer) -> EvaluationResult:
             "worst_drawdown": drawdown,
             "mean_max_drawdown": drawdown,
         },
-        provenance={"cohort": [outcome["cohort_date"]], "parameter_config": [label]},
+        provenance={"cohort": [outcome["cohort_date"]]},
     )
 
 
@@ -159,7 +159,7 @@ class CompareCommand(BaseCommand):
         )
         parser.add_argument(
             "--group-by",
-            choices=["global", "cohort", "parameter_config"],
+            choices=["global", "cohort"],
             default="global",
             help="Make one ranking for each of these (default: global)",
         )

@@ -12,4 +12,3 @@ reused. The next number is 014.
 
 | Card | Status | Priority |
 |---|---|---|
-| [013 - A comparison that ranks each strategy alone](013-compare-by-configuration.md) | proposed | medium |
