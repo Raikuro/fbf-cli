@@ -1,6 +1,6 @@
 # 013 - A Comparison That Ranks Each Strategy Alone
 
-- **Status:** proposed
+- **Status:** done
 - **Version:** unassigned
 - **Priority:** medium
 - **Created:** 2026-12-31
@@ -22,5 +22,5 @@ Core loses its last reason to exist (`fbf-core` 058).
 
 ## Acceptance criteria
 
-- [ ] `--group-by` offers only groupings with more than one strategy
-- [ ] The help and the documents agree
+- [x] `--group-by` offers only groupings with more than one strategy
+- [x] The help and the documents agree
