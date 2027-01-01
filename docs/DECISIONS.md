@@ -50,16 +50,10 @@ one cell.
 
 ## D007. CI Trigger and Development Version
 
-**Decision:** `.github/workflows/ci.yml` runs on `v*` tags and by manual start, not on
-pushes or pull requests. The FBF packages stay at `0.1.0.dev0` until the owner
-releases 0.1.0.
+**Decision:** H003 of `superagente-web` applies: `.github/workflows/ci.yml` runs only on `v*` tags and by
+manual start. The FBF packages stay at `0.1.0.dev0` until the owner releases 0.1.0.
 
-**Why:** The shared way of working (H003 in `superagente-web`) runs CI only for releases,
-because the local gate already checks each change.
-
-**Consequence:** Between releases nothing checks a clean environment
-automatically. Start the workflow by hand after a risky dependency or packaging change.
-CI has no service, so the real-service tests do not run there.
+**Consequence:** CI has no service, so the real-service tests do not run there.
 
 ---
 
