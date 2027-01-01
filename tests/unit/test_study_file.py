@@ -75,9 +75,17 @@ def test_sends_not_a_number(tmp_path: Path) -> None:
             ),
             "the study is too large",
         ),
+        (
+            "a: &a [[],[],[],[],[],[],[],[],[],[]]\n"
+            + "".join(
+                f"{name}: &{name} [{','.join([f'*{other}'] * 10)}]\n"
+                for other, name in zip("abcdefg", "bcdefgh", strict=True)
+            ),
+            "the study is too large",
+        ),
     ],
     ids=["int-key", "nested-key", "binary", "set", "pairs", "datetime", "recursive", "long-int",
-         "aliases"],
+         "aliases", "empty-aliases"],
 )
 def test_refuses_what_json_cannot_hold(text: str, reason: str, tmp_path: Path) -> None:
     with pytest.raises(CommandError) as error:

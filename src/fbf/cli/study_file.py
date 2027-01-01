@@ -50,12 +50,19 @@ class _Converter:
     def __init__(self) -> None:
         self._characters = 0
 
+    def _count(self, characters: int) -> None:
+        self._characters += characters
+        if self._characters > _MAX_CHARACTERS:
+            raise ValueError("the study is too large")
+
     def convert(self, value: object, setting: str) -> Any:
         name = setting or "the study"
+        self._count(1)  # so that aliases of empty lists are limited too
         if isinstance(value, dict):
             for key in value:
                 if not isinstance(key, str):
                     raise ValueError(f"{name} has a key that is not text: {key}")
+                self._count(len(key))
             return {
                 key: self.convert(item, f"{setting}.{key}" if setting else key)
                 for key, item in value.items()
@@ -68,9 +75,7 @@ class _Converter:
             value = value.isoformat()
         if value is None or isinstance(value, str | int | float):
             # Also refuses an integer with more digits than Python writes.
-            self._characters += len(str(value))
-            if self._characters > _MAX_CHARACTERS:
-                raise ValueError("the study is too large")
+            self._count(len(str(value)))
             return value
         kinds: dict[type, str] = {bytes: "binary data", set: "a set", tuple: "a pair"}
         raise ValueError(f"{name} is {kinds.get(type(value), 'a value')}, which JSON cannot hold")
