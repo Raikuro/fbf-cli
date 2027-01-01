@@ -3,7 +3,7 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** `fbf delete`, and an export that checks that it is whole.
+- **Done last:** every statement of the documents was checked (card 055 of `fbf-core`), and the CLI works without Core.
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing.
 - **Next step:** nothing approved. The order of work of the repositories is in
