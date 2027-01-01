@@ -70,8 +70,9 @@ wait for a run, has no data directory, and does not depend on `fbf-core`: it tur
 JSON, and the service reads it (D014 of `fbf-api`). `validate` asks the service for an estimate.
 `optimize` asks for the definition with the rates of a search, and `highest-rates` and `compare` read a
 completed run. `compare` orders the figures that the service calculates for each configuration, by
-success rate, then mean final wealth, then name, and reads simulations only with `--group-by cohort`. `export` saves the CSV of a summary and of the simulations as
-the service writes it. The HTTP client uses only the standard library.
+success rate, then mean final wealth, then name, and reads simulations only with `--group-by cohort`.
+`export` saves the CSV of a summary and of the simulations as the service writes it. The HTTP client uses
+only the standard library.
 
 **Why:** A run in the CLI process ends with the terminal, and its results were in a database that no
 other client used. One gateway gives one queue, one memory limit, and one place for the results.
