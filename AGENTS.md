@@ -23,7 +23,8 @@ It contains the command-line interface of the FIRE Backtesting Framework, a clie
 1. **Never import Core** (`fbf.core`), in the code or in the tests. The CLI is a client of
    `fbf-api`, which reads, checks, runs, and stores studies (D009). It does not depend on `fbf-core`.
 2. **No study or financial logic in the CLI.** It does not interpret a study. If it needs a
-   calculation or a figure, it belongs in `fbf-core`, and `fbf-api` gives it.
+   calculation or a figure, it belongs in `fbf-core`, and `fbf-api` gives it. The CLI only
+   derives what it prints from them, such as a success rate from a count.
 3. **The CLI reads the YAML, and the service checks the study.** The service receives the content as
    JSON (`POST /definitions`) and never the text of a file.
 4. **No legacy imports** (`engine.*`, `research.*`, `infrastructure.*`, old `cli.*`) may appear
