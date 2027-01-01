@@ -3,7 +3,7 @@
 Where things stand now. The coordinator rewrites this file at the end of each block and
 always before stopping. It holds one current state, not a log: Git keeps earlier ones.
 
-- **Done last:** the service is part of the package `fbf-core` (D055 there). Before, every statement of the documents was checked (card 055 of `fbf-core`), and the CLI works without Core.
+- **Done last:** `fbf run` and the other commands send the data files that a study names in `dataset.files` (card 064 of `fbf-core`). They need `fbf-api` with `POST /files`.
 - **In progress:** nothing.
 - **Waiting for the owner:** nothing.
 - **Next step:** nothing approved. The order of work of the repositories is in
