@@ -1,7 +1,7 @@
 # FBF CLI Architecture
 
-This document describes what the CLI owns, where its boundaries with the service and with Core
-are, and how its settings are resolved. The simulation engine is described in
+This document describes what the CLI owns, where its boundary with the service is, and how its
+settings are resolved. The simulation engine is described in
 `fbf-core/ARCHITECTURE.md`, and the service in `fbf-api/ARCHITECTURE.md`.
 
 ---
@@ -14,14 +14,14 @@ repository.
 ```
             HTTP
 fbf-cli ───────────► fbf-api ──► PostgreSQL
-   │                    │
-   └──► fbf-core ◄──────┘
+                        │
+                        └──► fbf-core
 ```
 
 * `fbf-api` runs and stores the studies. The CLI has no other way to run one
   ([D009](docs/DECISIONS.md#d009-only-a-client-of-fbf-api)).
-* The CLI uses Core only to read YAML studies, to write their definition, to count their
-  configurations, and to rank configurations. Core never imports the CLI and works without it.
+* The CLI does not import or install Core. The service reads each study, and gives every figure
+  that the CLI shows.
 * The CLI does not import `fbf-api`: they share only the HTTP routes. It neither imports nor
   calls `fbf-ui`.
 
@@ -34,9 +34,10 @@ fbf-cli ───────────► fbf-api ──► PostgreSQL
 * **Entry points:** the `fbf` and `sim-retire` console scripts.
 * **Command dispatch:** each command is a `BaseCommand` registered in `COMMANDS`.
 * **The HTTP client** of `fbf-api`, in `api_client.py`, with the types of its answers.
-* **The YAML format:** `study_file.py` reads the file. Core checks its content, as a mapping,
-  and does not know the format.
-* **Presentation:** tables, error messages, exported files, and exit codes. `fbf-api` writes the
+* **The YAML format:** `study_file.py` reads the file and turns it into JSON, with dates as ISO
+  text, and refuses what JSON cannot hold. The service checks the content, and does not know the
+  format.
+* **Presentation:** tables, the order of `compare`, error messages, exported files, and exit codes. `fbf-api` writes the
   CSV of a summary and of the simulations, and `export` saves those bytes.
 * **The CLI settings file**, `fbf-cli.toml` (section 5).
 
@@ -45,11 +46,12 @@ logic.
 
 ---
 
-## 3. Core API Boundary
+## 3. Service Boundary
 
-The CLI may import only the Core modules that
-[Absolute Rule 1](AGENTS.md#absolute-rules) lists. `tests/contract/test_cli_boundaries.py`
-enforces it.
+The CLI uses the HTTP routes of `fbf-api`, and nothing of Core. `run`, `validate`, and
+`optimize` send the study to `POST /definitions`, and then the definition that it gives to
+`/runs` or `/estimates`. `tests/contract/test_cli_boundaries.py` checks that neither the package
+nor its tests import `fbf.core`.
 
 ---
 

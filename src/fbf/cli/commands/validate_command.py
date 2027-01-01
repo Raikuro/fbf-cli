@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import argparse
 
-from fbf.core import count_configurations
-
 from fbf.cli.api_client import api_client
 from fbf.cli.commands.base import BaseCommand, ExecutionContext, print_fields
-from fbf.cli.commands.run_command import add_study_arguments
+from fbf.cli.commands.run_command import add_study_arguments, define_study
 from fbf.cli.error_handling import ExitCode
-from fbf.cli.study_file import definition_text, read_study
 
 
 class ValidateCommand(BaseCommand):
@@ -21,12 +18,13 @@ class ValidateCommand(BaseCommand):
         add_study_arguments(parser)
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
-        config = read_study(args.study_file)
-        estimate = api_client(context).estimate(definition_text(config, args.initial_capital))
+        client = api_client(context)
+        study = define_study(client, args)
+        estimate = client.estimate(study["definition"])
         print_fields(
             {
                 "Study": estimate["study_name"],
-                "Configurations": f"{count_configurations(config):,}",
+                "Configurations": f"{study['configurations']:,}",
                 "Simulations": f"{estimate['simulations']:,}",
                 "Batches": f"{estimate['batches']:,}",
                 "Workers": f"{estimate['workers']:,}",

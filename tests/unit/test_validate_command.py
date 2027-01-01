@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+import json
 from pathlib import Path
 
 import pytest
-from fbf.core import StudyConfiguration, StudyDefinition, count_configurations
-from fbf.core.domain import Currency, Money
+import yaml
 
 from fbf.cli.error_handling import ExitCode
-from fbf.cli.study_file import load_yaml
 from tests.conftest import RunCli
-from tests.support import FakeService
+from tests.support import FakeService, definition_answer
 
 
 def test_validate_whole_output_and_body(
@@ -21,6 +19,7 @@ def test_validate_whole_output_and_body(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     study = "examples/studies/multi_policy.yaml"
+    service.answer("POST", "/definitions", definition_answer(configurations=1234))
     service.answer(
         "POST",
         "/estimates",
@@ -38,23 +37,22 @@ def test_validate_whole_output_and_body(
     assert cli("validate", study) == ExitCode.SUCCESS
     assert capsys.readouterr().out.splitlines() == [
         "Study:          Multi-Policy Comparison",
-        "Configurations: 3",
+        "Configurations: 1,234",
         "Simulations:    900",
         "Batches:        3",
         "Workers:        4",
         "Memory:         200.0 MiB per worker",
         "Validation: PASSED",
     ]
-    assert len(service.requests) == 1
-    request = service.requests[0]
-    assert request.path == "/estimates"
-    assert request.method == "POST"
-    config = StudyConfiguration.from_mapping(load_yaml(Path(study)))
-    assert count_configurations(config) == 3
-    assert StudyDefinition.from_text(request.body.decode()) == StudyDefinition(
-        config,
-        Money(Decimal(1000000), Currency.EUR),
-    )
+    read, estimate = service.requests
+    assert (read.method, read.path) == ("POST", "/definitions")
+    assert json.loads(read.body) == {
+        "study": yaml.safe_load(Path(study).read_text(encoding="utf-8")),
+        "initial_wealth": "1000000",
+        "search_rates": False,
+    }
+    assert (estimate.method, estimate.path) == ("POST", "/estimates")
+    assert estimate.body == definition_answer()["definition"].encode()
 
 
 def test_refused_study(
@@ -62,6 +60,7 @@ def test_refused_study(
     cli: RunCli,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    service.answer("POST", "/definitions", definition_answer())
     service.refuse("POST", "/estimates", 422, "the study cannot run")
 
     assert cli("validate", "examples/studies/basic_minimal.yaml") == ExitCode.VALIDATION_ERROR

@@ -10,7 +10,7 @@ import pytest
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 from tests.conftest import RunCli
-from tests.support import UUID, FakeService, run_answer
+from tests.support import UUID, FakeService, definition_answer, run_answer
 
 
 def test_status_in_progress_whole_output(
@@ -169,6 +169,7 @@ def test_a_sent_study_warns_without_a_supervisor(
     command: str, service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
 ) -> None:
     service.supervisor_running = False
+    service.answer("POST", "/definitions", definition_answer())
     service.answer("POST", "/runs", run_answer(), 202)
     study = Path(__file__).parents[2] / "examples" / "studies" / "basic_minimal.yaml"
 

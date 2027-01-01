@@ -59,17 +59,18 @@ because the local gate already checks each change.
 
 **Consequence:** Between releases nothing checks Python 3.13 or a clean environment
 automatically. Start the workflow by hand after a risky dependency or packaging change.
-The workflow installs Core from `main`; fix its version in the first release, or a tag would test the Core of another day.
+CI has no service, so the real-service tests do not run there.
 
 ---
 
 ## D009. Only a Client of fbf-api
 
 **Decision:** The CLI sends studies to `fbf-api` and reads its answers. It has no local mode, does not
-wait for a run, and has no data directory. `validate` asks the service for an estimate. `optimize`
-sends a study with a grid of rates (D048 of `fbf-core`), and `highest-rates` and `compare` read a
-completed run. `compare` ranks the figures that the service calculates for each configuration, and reads
-simulations only with `--group-by cohort`. `export` saves the CSV of a summary and of the simulations as
+wait for a run, has no data directory, and does not depend on `fbf-core`: it turns a YAML study into
+JSON, and the service reads it (D014 of `fbf-api`). `validate` asks the service for an estimate.
+`optimize` asks for the definition with the rates of a search, and `highest-rates` and `compare` read a
+completed run. `compare` orders the figures that the service calculates for each configuration, by
+success rate, then mean final wealth, then name, and reads simulations only with `--group-by cohort`. `export` saves the CSV of a summary and of the simulations as
 the service writes it. The HTTP client uses only the standard library.
 
 **Why:** A run in the CLI process ends with the terminal, and its results were in a database that no

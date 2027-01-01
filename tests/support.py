@@ -48,9 +48,11 @@ class FakeService(ThreadingHTTPServer):
         """
         self.answers.setdefault((method, path), []).append((status, body))
 
-    def refuse(self, method: str, path: str, status: int, message: str) -> None:
+    def refuse(
+        self, method: str, path: str, status: int, message: str, code: str = "some_code"
+    ) -> None:
         """Add an error in the envelope of the service."""
-        self.answer(method, path, {"error": {"code": "some_code", "message": message}}, status)
+        self.answer(method, path, {"error": {"code": code, "message": message}}, status)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -119,4 +121,15 @@ def run_answer(**changes: Any) -> dict[str, Any]:
         "started_at": None,
         "finished_at": None,
         "error": None,
+    } | changes
+
+
+def definition_answer(**changes: Any) -> dict[str, Any]:
+    """Return what the service says of a study that it has read."""
+    return {
+        "definition": '{\n  "the": "definition as the service writes it \u20ac"\n}',
+        "definition_hash": "d" * 64,
+        "study_name": "Test study",
+        "configurations": 3,
+        "study": {},
     } | changes

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import threading
 from decimal import Decimal
@@ -14,7 +15,7 @@ from fbf.cli.api_client import ApiClient, HighestRatesAnswer, ServiceError
 from fbf.cli.error_handling import ExitCode
 from fbf.cli.main import main
 from tests.conftest import RunCli
-from tests.support import UUID, FakeService, run_answer
+from tests.support import UUID, FakeService, definition_answer, run_answer
 
 _RUN = Uuid(UUID)
 
@@ -26,14 +27,27 @@ def _free_port() -> int:
         return port
 
 
-def _raw_server(answer: bytes | None) -> tuple[str, threading.Thread, socket.socket]:
-    """Send these bytes and close, or never answer until the client leaves."""
+def _raw_server(
+    answer: bytes | None, first: bytes | None = None
+) -> tuple[str, threading.Thread, socket.socket]:
+    """Send these bytes and close, or never answer until the client leaves.
+
+    ``first`` answers an earlier request, on a connection of its own.
+    """
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
     server.listen()
     address = f"http://127.0.0.1:{server.getsockname()[1]}"
 
     def serve() -> None:
+        if first is not None:
+            earlier, _ = server.accept()
+            with earlier:
+                # The whole request, so that closing does not reset the connection.
+                received = b""
+                while not received.endswith(b"}"):
+                    received += earlier.recv(4096)
+                earlier.sendall(first)
         connection, _ = server.accept()
         with connection:
             if answer is not None:
@@ -84,6 +98,7 @@ def test_service_closes_without_answer(
         service.answer("GET", f"/runs/{UUID}", None)
         arguments = (command, UUID)
     else:
+        service.answer("POST", "/definitions", definition_answer())
         service.answer("POST", "/runs", None)
         arguments = (command, "examples/studies/basic_minimal.yaml")
 
@@ -141,7 +156,9 @@ def test_run_timeout_may_exist(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr("fbf.cli.api_client._TIMEOUT_SECONDS", 0.2)
-    address, thread, server = _raw_server(None)
+    body = json.dumps(definition_answer()).encode()
+    headers = f"HTTP/1.1 200 OK\r\nContent-Length: {len(body)}\r\n\r\n".encode()
+    address, thread, server = _raw_server(None, first=headers + body)
     config = tmp_path / "run-timeout-config.toml"
     config.write_text(f'api.url = "{address}"\n', encoding="utf-8")
     try:
