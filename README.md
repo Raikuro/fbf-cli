@@ -55,8 +55,8 @@ Start `fbf-api` first, as its [README](https://github.com/Raikuro/fbf-api#readme
 ```bash
 fbf validate examples/studies/multi_policy.yaml
 fbf run examples/studies/multi_policy.yaml   # prints the UUID of the run
-fbf status <uuid>
-fbf compare <uuid>
+fbf status <uuid>                            # repeat it until the run is completed
+fbf compare <uuid>                           # only of a completed run
 ```
 
 `compare` and `highest-rates` can take only the cohorts that start in one state of the market, with
