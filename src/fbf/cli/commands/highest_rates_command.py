@@ -7,7 +7,15 @@ from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from fbf.cli.api_client import HighestRateAnswer, api_client
-from fbf.cli.commands.base import BaseCommand, ExecutionContext, parameter_texts, print_table
+from fbf.cli.commands.base import (
+    BaseCommand,
+    ExecutionContext,
+    add_start_argument,
+    parameter_texts,
+    print_fields,
+    print_table,
+    start_fields,
+)
 from fbf.cli.error_handling import ExitCode
 
 
@@ -50,9 +58,13 @@ class HighestRatesCommand(BaseCommand):
             default="0.95",
             help="Share of the cohorts that must survive, up to 1 (default: 0.95)",
         )
+        add_start_argument(parser)
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
-        answer = api_client(context).highest_rates(args.uuid, args.target)
-        print(f"Target: {_percentage(args.target)} of the cohorts\n")
+        answer = api_client(context).highest_rates(args.uuid, args.target, args.start)
+        print(f"Target: {_percentage(args.target)} of the cohorts")
+        if args.start:
+            print_fields(start_fields(args.start, answer["cohorts"]))
+        print()
         print_table(("Parameters", "Highest rate", "Survived"), map(_row, answer["rates"]))
         return ExitCode.SUCCESS

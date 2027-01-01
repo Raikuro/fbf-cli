@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from decimal import Decimal
 from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import TYPE_CHECKING, Any, TypedDict, cast
@@ -92,6 +92,7 @@ class ConfigurationAnswer(TypedDict):
 
 class ResultsAnswer(TypedDict):
     complete: bool
+    cohorts: int
     configurations: list[ConfigurationAnswer]
 
 
@@ -106,6 +107,7 @@ class HighestRateAnswer(TypedDict):
 
 class HighestRatesAnswer(TypedDict):
     target: str
+    cohorts: int
     rates: list[HighestRateAnswer]
 
 
@@ -303,11 +305,18 @@ class ApiClient:
                 if not attempts:
                     raise
 
-    def results(self, uuid: UUID) -> ResultsAnswer:
-        return cast(ResultsAnswer, self._request("GET", f"/runs/{uuid}/results"))
+    def results(self, uuid: UUID, start: Sequence[str] = ()) -> ResultsAnswer:
+        """``start`` are conditions on the market at the start, which choose the cohorts."""
+        path = f"/runs/{uuid}/results"
+        if start:
+            path += f"?{urlencode({'start': start}, doseq=True)}"
+        return cast(ResultsAnswer, self._request("GET", path))
 
-    def highest_rates(self, uuid: UUID, target: Decimal) -> HighestRatesAnswer:
-        path = f"/runs/{uuid}/highest-rates?{urlencode({'target': target})}"
+    def highest_rates(
+        self, uuid: UUID, target: Decimal, start: Sequence[str] = ()
+    ) -> HighestRatesAnswer:
+        query = urlencode({"target": target, "start": start}, doseq=True)
+        path = f"/runs/{uuid}/highest-rates?{query}"
         return cast(HighestRatesAnswer, self._request("GET", path))
 
     def outcomes(

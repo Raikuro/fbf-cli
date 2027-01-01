@@ -17,7 +17,13 @@ from pathlib import Path
 
 import fbf.core
 import pytest
-from fbf.core import StudyConfiguration, StudyDefinition, open_study, run_cohort_batch
+from fbf.core import (
+    StudyConfiguration,
+    StudyDefinition,
+    cohort_start_states,
+    open_study,
+    run_cohort_batch,
+)
 from fbf.core.domain import Currency, Money
 
 from fbf.cli.error_handling import ExitCode
@@ -221,6 +227,26 @@ def test_a_study_from_its_file_to_its_exported_results(
     rates = output("highest-rates", search, "--target", "0.95")
     assert rates.count("equity_allocation=") == 3
     assert "%" in rates
+
+    # The cohorts that start in one state of the market, as Core gives it.
+    chosen = [
+        index for index, start in enumerate(cohort_start_states(study)) if start.drawdown > 0
+    ]
+    assert 0 < len(chosen) < 132
+    group = output("compare", run, "--start", "drawdown>0")
+    assert _field(group, "Cohorts") == str(len(chosen))
+    assert _field(group, "Simulations") == str(3 * len(chosen))
+    for index in range(3):
+        survived = sum(
+            item.success
+            for item in outcomes
+            if item.configuration_index == index and item.cohort_index in chosen
+        )
+        assert f"{Decimal(survived) / len(chosen):.2%}" in group
+    group = output("highest-rates", search, "--start", "drawdown>0")
+    assert _field(group, "Cohorts") == str(len(chosen))
+    assert service.cli("compare", run, "--start", "cape>900") == ExitCode.VALIDATION_ERROR
+    assert "no cohort of the run matches cape>900" in capsys.readouterr().err
 
     output("delete", run, "--yes")
     assert service.cli("status", run) == ExitCode.ERROR

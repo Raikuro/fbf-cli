@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import parse_qsl, urlsplit
+
 import pytest
 
 from fbf.cli.error_handling import ExitCode
@@ -96,3 +98,48 @@ def test_null_rate_and_unbounded_rate(
         ["all", "none", "N/A"],
         ["horizon=30", ">= 10%", "100.00%"],
     ]
+
+
+def test_a_start_chooses_the_cohorts(
+    service: FakeService, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rate = {
+        "parameters": {},
+        "withdrawal_rate": "0.04",
+        "next_rate": "0.041",
+        "configuration_index": 0,
+        "simulations": 416,
+        "successes": 400,
+    }
+    service.answer(
+        "GET",
+        f"/runs/{UUID}/highest-rates",
+        {"target": "0.95", "cohorts": 416, "rates": [rate]},
+    )
+
+    assert cli("highest-rates", UUID, "--start", "cape>20", "--start", "cape<30") == (
+        ExitCode.SUCCESS
+    )
+
+    assert parse_qsl(urlsplit(service.requests[0].target).query) == [
+        ("target", "0.95"),
+        ("start", "cape>20"),
+        ("start", "cape<30"),
+    ]
+    assert capsys.readouterr().out.splitlines()[:4] == [
+        "Target: 95% of the cohorts",
+        "Start:          cape>20 and cape<30",
+        "Cohorts:        416",
+        "",
+    ]
+
+
+@pytest.mark.parametrize("command", ["compare", "highest-rates"])
+def test_the_help_says_to_quote_a_start(
+    command: str, cli: RunCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        cli(command, "--help")
+    text = " ".join(capsys.readouterr().out.split())
+    assert '--start "cape>20"' in text
+    assert "Quote it" in text

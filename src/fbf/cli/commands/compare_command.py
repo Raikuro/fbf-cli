@@ -20,10 +20,12 @@ from fbf.cli.api_client import ApiClient, ConfigurationAnswer, OutcomeAnswer, ap
 from fbf.cli.commands.base import (
     BaseCommand,
     ExecutionContext,
+    add_start_argument,
     parameter_text,
     parameter_texts,
     print_fields,
     print_table,
+    start_fields,
 )
 from fbf.cli.error_handling import CommandError, ExitCode
 
@@ -163,10 +165,16 @@ class CompareCommand(BaseCommand):
             default="global",
             help="Make one ranking for each of these (default: global)",
         )
+        add_start_argument(parser)
 
     def execute(self, context: ExecutionContext, args: argparse.Namespace) -> int:
+        if args.start and args.group_by == "cohort":
+            raise CommandError(
+                "--start cannot be used with --group-by cohort, which ranks each cohort alone",
+                ExitCode.VALIDATION_ERROR,
+            )
         client = api_client(context)
-        results = client.results(args.uuid)
+        results = client.results(args.uuid, args.start)
         if not results["complete"]:
             raise CommandError(f"run {args.uuid} is not completed", ExitCode.ERROR)
         chosen = {
@@ -197,6 +205,7 @@ class CompareCommand(BaseCommand):
             {
                 "Run": run["uuid"],
                 "Study": run["study_name"],
+                **(start_fields(args.start, results["cohorts"]) if args.start else {}),
                 "Strategies": str(len(chosen)),
                 "Simulations": (
                     None if by_cohort else str(sum(item["simulations"] for item in chosen.values()))

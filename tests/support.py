@@ -19,6 +19,7 @@ class ReceivedRequest:
     query: dict[str, str]
     headers: Message
     body: bytes
+    target: str  # as received, with the query, whose names can be repeated
 
 
 class Cut(bytes):
@@ -65,7 +66,7 @@ class _Handler(BaseHTTPRequestHandler):
             status, answer = 200, {"supervisor_running": self.server.supervisor_running}
         else:
             self.server.requests.append(
-                ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body)
+                ReceivedRequest(*route, dict(parse_qsl(parts.query)), self.headers, body, self.path)
             )
             answers = self.server.answers[route]
             status, answer = answers.pop(0) if len(answers) > 1 else answers[0]
