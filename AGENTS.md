@@ -118,7 +118,7 @@ Stop. Record the state in `HANDOFF.md` and do nothing else first.
 * Unit tests (per-command): `tests/unit/test_<command>_command.py`, with the fake service of
   `tests/support.py`
 * A real service: `tests/integration/test_real_service.py`. It starts `fbf-api` and an empty
-  PostgreSQL in Docker from `../fbf-core/api`, with its `.venv`, and
+  PostgreSQL in Docker from `../fbf-core`, with its `.venv`, and
   reads the data of `../fbf-core`. It is skipped without them. CI does not have them.
 * Boundary contract tests: `tests/contract/`
 

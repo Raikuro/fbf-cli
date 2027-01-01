@@ -2,7 +2,7 @@
 
 This document describes what the CLI owns, where its boundary with the service is, and how its
 settings are resolved. The simulation engine is described in
-`fbf-core/ARCHITECTURE.md`, and the service in `fbf-core/api/ARCHITECTURE.md`.
+`fbf-core/ARCHITECTURE.md`, which also describes the service.
 
 ---
 

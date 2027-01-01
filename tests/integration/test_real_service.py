@@ -24,7 +24,7 @@ from fbf.cli.main import main
 from fbf.cli.study_file import read_study
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-# FBF_CORE_SRC is the src of another checkout of fbf-core, whose service, in api, is tested.
+# FBF_CORE_SRC is the src of another checkout of fbf-core, whose service is tested.
 _CORE = (
     Path(os.environ["FBF_CORE_SRC"]).resolve().parent
     if os.environ.get("FBF_CORE_SRC")
@@ -71,19 +71,18 @@ withdrawal_policy: {type: FixedRealWithdrawalPolicy, withdrawal_RATES}
 _DEADLINE_SECONDS = 60
 
 
-_SERVICE = _CORE / "api"
 # A worktree of fbf-core uses the environment of the primary checkout, unless it has its own.
 _COMMANDS = next(
     (
         commands
         for checkout in (_CORE, _REPOSITORY.parent / "fbf-core")
-        if (commands := checkout / "api" / ".venv" / "bin").joinpath("fbf-api").exists()
+        if (commands := checkout / ".venv" / "bin").joinpath("fbf-api").exists()
     ),
     None,
 )
 if _COMMANDS is None or not _DATA_DIR.is_dir():
     pytest.skip(
-        "needs a checkout of fbf-core with api/.venv and the data of tools/fetch_data.py",
+        "needs a checkout of fbf-core with .venv and the data of tools/fetch_data.py",
         allow_module_level=True,
     )
 
@@ -114,11 +113,11 @@ class Service:
             "FBF_API_CONFIG": str(settings),
             "PATH": f"{_COMMANDS}:{os.environ['PATH']}",
             # Not the one of the tests, which has the CLI.
-            "PYTHONPATH": f"{_SERVICE / 'src'}:{_CORE / 'src'}",
+            "PYTHONPATH": str(_CORE / "src"),
         }
         with self.log.open("wb") as log:
             self.process = subprocess.Popen(
-                [_SERVICE / "tools" / "test-database.sh", "bash", "-c", _SERVICE_SCRIPT],
+                [_CORE / "tools" / "test-database.sh", "bash", "-c", _SERVICE_SCRIPT],
                 stdin=subprocess.PIPE,
                 stdout=log,
                 stderr=log,

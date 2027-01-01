@@ -67,7 +67,7 @@ CI has no service, so the real-service tests do not run there.
 
 **Decision:** The CLI sends studies to `fbf-api` and reads its answers. It has no local mode, does not
 wait for a run, has no data directory, and does not depend on `fbf-core`: it turns a YAML study into
-JSON, and the service reads it (D014 of `fbf-api`). `validate` asks the service for an estimate.
+JSON, and the service reads it (D069 of `fbf-core`). `validate` asks the service for an estimate.
 `optimize` asks for the definition with the rates of a search, and `highest-rates` and `compare` read a
 completed run. `compare` orders the figures that the service calculates for each configuration, by
 success rate, then mean final wealth, then name, and reads simulations only with `--group-by cohort`.
